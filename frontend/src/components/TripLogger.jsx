@@ -158,7 +158,7 @@ function LiveView({ trip, live, screenAwake, onMark, onStop }) {
   );
 }
 
-function TripList({ trips, onRefresh }) {
+function TripList({ trips, onRefresh, onResume, onFinish }) {
   const [busy, setBusy] = useState(null);
   const [message, setMessage] = useState(null);
   const total = summarizeTrips(trips);
@@ -201,6 +201,12 @@ function TripList({ trips, onRefresh }) {
                 {t.triggerCount || 0} would-alert{t.endedAt ? '' : ' · not ended'}
               </span>
             </div>
+            {!t.endedAt && (
+              <div className="tl-row">
+                <button className="tl-primary-sm" onClick={() => onResume(t)}>Resume logging</button>
+                <button onClick={async () => { await onFinish(t); onRefresh(); }}>End it here</button>
+              </div>
+            )}
             <div className="tl-row">
               <button onClick={() => doExport(t.id)} disabled={busy === t.id}>
                 {busy === t.id ? 'Exporting…' : 'Export'}
@@ -215,7 +221,7 @@ function TripList({ trips, onRefresh }) {
 }
 
 export default function TripLogger() {
-  const { trip, live, screenAwake, error, start, stop, mark } = useTripRecorder();
+  const { trip, live, screenAwake, error, start, stop, mark, resume, finishSaved } = useTripRecorder();
   const [trips, setTrips] = useState([]);
 
   const refresh = useCallback(() => {
@@ -234,13 +240,29 @@ export default function TripLogger() {
       <header className="tl-header">
         <h1>RoadSOS trip logger</h1>
         <p>Field test of crash detection on real roads</p>
+        {!trip && (
+          <button
+            onClick={() => {
+              window.location.hash = '#app';
+              window.location.reload();
+            }}
+          >
+            Open RoadSOS app
+          </button>
+        )}
       </header>
       {trip ? (
         <LiveView trip={trip} live={live} screenAwake={screenAwake} onMark={mark} onStop={handleStop} />
       ) : (
         <>
+          {trips.some((t) => !t.endedAt) && (
+            <div className="tl-card tl-notice">
+              A trip was interrupted (the app was closed or stopped by the phone). Resume it or end
+              it below; data up to the interruption is saved.
+            </div>
+          )}
           <SetupForm onStart={start} error={error} />
-          <TripList trips={trips} onRefresh={refresh} />
+          <TripList trips={trips} onRefresh={refresh} onResume={resume} onFinish={finishSaved} />
         </>
       )}
     </div>

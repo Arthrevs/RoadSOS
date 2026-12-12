@@ -58,8 +58,9 @@ export default function DispatchScreen({ open, onClose, location, landmark, cont
 
   if (!open) return null;
 
-  const minutes = String(Math.floor((6 * 60 - elapsed) / 60)).padStart(2, '0');
-  const eta = Math.max(0, 6 - Math.floor(elapsed / 60));
+  // No ambulance ETA is shown: nothing confirms one is coming or when.
+  // Time since the alert is the only timing the app actually knows.
+  const sinceAlert = `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`;
   const stamp = new Date(dispatchedAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
   const hospitalContact = contacts.find(c => (c.category || '').toLowerCase() === 'hospital') || topContact;
@@ -127,28 +128,25 @@ export default function DispatchScreen({ open, onClose, location, landmark, cont
               )}
             </div>
             <BilingualBlock 
-              tKey={isCrash ? 'dispatch.help_on_way' : 'dispatch.circle_notified'} 
-              engFallback={isCrash ? 'Help is on the way.' : 'Your circle has been notified.'} 
+              tKey="dispatch.circle_notified" 
+              engFallback="Your circle has been notified." 
               className="dx-status-title" 
             />
           </div>
         </div>
 
-        {/* ETA hero card (Only for crashes) */}
+        {/* Elapsed-time card (only for crashes) */}
         {isCrash && (
           <div className="dx-eta-card">
             <div>
-              <div className="dx-eta-kicker">
-                <BilingualInline tKey="dispatch.eta_kicker" engFallback="AMBULANCE ETA" />
-              </div>
-              <div className="dx-eta-num">
-                {String(eta).padStart(2, '0')}
-                <span className="dx-eta-unit">{t('dispatch.eta_unit', 'min')}</span>
-              </div>
-              <div className="dx-eta-source">
-                {hospitalContact?.name || 'Apollo Hospital'} ·{' '}
-                {typeof hospitalContact?.distance === 'number' ? hospitalContact.distance.toFixed(1) : '2.1'} km
-              </div>
+              <div className="dx-eta-kicker">{t('dispatch.since_alert', 'TIME SINCE ALERT')}</div>
+              <div className="dx-eta-num">{sinceAlert}</div>
+              {hospitalContact?.name && (
+                <div className="dx-eta-source">
+                  {hospitalContact.name}
+                  {typeof hospitalContact.distance === 'number' && ` · ${hospitalContact.distance.toFixed(1)} km`}
+                </div>
+              )}
             </div>
             <div className="dx-eta-icon">
               <div className="dx-eta-halo" />

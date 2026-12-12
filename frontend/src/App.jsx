@@ -5,6 +5,7 @@ import { useLocation } from './hooks/useLocation';
 import { useNetwork } from './hooks/useNetwork';
 import { searchNearby } from './utils/overpass';
 import { triageContacts } from './utils/googlePlaces';
+import { annotateContacts, orderHospitalsByCapability } from './utils/hospitalCapability';
 import { saveSearchResult, loadSearchResult, loadNearestCached } from './utils/offlineDB';
 import { getEmergencyNumbers } from './utils/emergencyNumbers';
 import { hasMedicalId, getMedicalIdCompletion } from './utils/medicalId';
@@ -254,7 +255,10 @@ export default function App() {
     try {
       // triageContacts never throws — it falls back to client-side rules offline
       const result = await triageContacts(injured, blocking, searchData.contacts);
-      setSearchData(prev => ({ ...prev, contacts: result.contacts, reason: result.reason }));
+      // For an injured person, hospitals checked as able to treat serious
+      // injuries go first; distance alone is not enough.
+      const contacts = injured ? orderHospitalsByCapability(annotateContacts(result.contacts, activeLocation)) : result.contacts;
+      setSearchData(prev => ({ ...prev, contacts, reason: result.reason }));
       setTriaged(true);
       setTriageOffline(result._offline === true);
       if (injured || blocking) {
@@ -272,7 +276,12 @@ export default function App() {
   }, [searchData, activeLocation, countryCode]);
 
   const numbers = getEmergencyNumbers(countryCode);
-  const topContact = searchData?.contacts?.[0];
+  // Badges for checked hospitals, plus checked hospitals the search missed.
+  const shownContacts = useMemo(
+    () => (searchData?.contacts ? annotateContacts(searchData.contacts, activeLocation) : []),
+    [searchData?.contacts, activeLocation],
+  );
+  const topContact = shownContacts[0];
 
   const handleMotionPermissionOnce = useCallback(() => {
     requestMotionPermission();
@@ -332,7 +341,7 @@ export default function App() {
         location={activeLocation}
         landmark={searchData?.landmark}
         countryCode={countryCode}
-        contacts={searchData?.contacts || []}
+        contacts={shownContacts}
         cat={cat}
         topContact={topContact}
         isOnline={isOnline}
@@ -369,7 +378,7 @@ export default function App() {
         <span className="sec-title">{t('header.emergency_numbers')}</span>
         <span className="sec-note">{t('header.always_offline')}</span>
       </div>
-      <CountryEmergency numbers={numbers} contacts={searchData?.contacts} />
+      <CountryEmergency numbers={numbers} contacts={shownContacts} />
 
       {/* ── Nearby Services ── */}
       <div id="nearby-services" className="sec-head" style={{ paddingTop: 22 }}>
@@ -417,7 +426,7 @@ export default function App() {
       )}
 
       <ContactList
-        contacts={searchData?.contacts}
+        contacts={shownContacts}
         loading={searchLoading}
         error={searchError}
         cachedAt={cachedAt}
@@ -482,7 +491,7 @@ export default function App() {
         location={activeLocation}
         countryCode={countryCode}
         landmark={searchData?.landmark}
-        contacts={searchData?.contacts || []}
+        contacts={shownContacts}
         topContact={topContact}
         dispatchedAt={dispatchedAt}
         isCrash={dispatchContext.isCrash}

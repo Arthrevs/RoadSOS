@@ -113,6 +113,7 @@ export function useTripRecorder() {
       gapMs: s.gapMs,
       droppedSamples: s.droppedSamples || 0,
       triggerCount: t.triggers.length,
+      nextSeq: buf.seq + 1,
       lastSavedAt: Date.now(),
     };
     tripRef.current = updated;
@@ -124,49 +125,26 @@ export function useTripRecorder() {
     }
   }, [ingestNative]);
 
-  const start = useCallback(async (meta) => {
-    setError(null);
-    if (NativeTripLogger) {
-      try {
-        await NativeTripLogger.start();
-      } catch (e) {
-        setError(e?.message || 'Could not start background logging.');
-        return;
-      }
-    } else {
-      const motion = await ensureMotionPermission();
-      if (motion !== 'granted') {
-        setError('Motion sensor permission is needed to log a trip.');
-        return;
-      }
-      if (!navigator.geolocation) {
-        setError('This device has no GPS access in the browser.');
-        return;
-      }
-    }
-
+  // Wires sensors (browser) and timers to a trip, new or resumed. In the APK
+  // the background service does the sensing and the timers drain it.
+  const openSession = useCallback((tripObj, seq) => {
     const now = Date.now();
-    const newTrip = {
-      id: `trip-${now}`,
-      startedAt: now,
-      endedAt: null,
-      ...meta,
-      triggers: [],
-      marks: [],
-      distanceM: 0,
-      samples: 0,
-      gapMs: 0,
-      triggerCount: 0,
-      userAgent: navigator.userAgent,
-    };
-    tripRef.current = newTrip;
+    tripRef.current = tripObj;
     detectorRef.current = createCrashDetector();
-    bufRef.current = { accel: [], gps: [], t0: now, seq: 0 };
+    bufRef.current = { accel: [], gps: [], t0: now, seq };
     lastFixRef.current = null;
     lastSampleRef.current = null;
-    statsRef.current = { distanceM: 0, samples: 0, gapMs: 0, peakG: 0, hz: 0, hzCount: 0, hzStart: now };
-    await saveTrip(newTrip);
-    setTrip(newTrip);
+    statsRef.current = {
+      distanceM: tripObj.distanceM || 0,
+      samples: tripObj.samples || 0,
+      gapMs: tripObj.gapMs || 0,
+      droppedSamples: tripObj.droppedSamples || 0,
+      peakG: 0,
+      hz: 0,
+      hzCount: 0,
+      hzStart: now,
+    };
+    setTrip(tripObj);
 
     const onMotion = (event) => {
       const acc = event.accelerationIncludingGravity;
@@ -251,6 +229,87 @@ export function useTripRecorder() {
     ];
   }, [flush, recordTrigger]);
 
+  /**
+   * Picks an unfinished trip back up after the page or app was closed. Time
+   * the browser was away counts as not sensed; in the APK the service may
+   * have kept recording, and that data is drained on the next flush.
+   */
+  const resume = useCallback(async (saved) => {
+    setError(null);
+    if (tripRef.current) return;
+    const serviceRunning = NativeTripLogger
+      ? await NativeTripLogger.status().then((s) => s.running).catch(() => false)
+      : false;
+    if (!NativeTripLogger && (await ensureMotionPermission()) !== 'granted') {
+      setError('Motion sensor permission is needed to log a trip.');
+      return;
+    }
+    if (NativeTripLogger && !serviceRunning) {
+      try {
+        await NativeTripLogger.start();
+      } catch (e) {
+        setError(e?.message || 'Could not restart background logging.');
+        return;
+      }
+    }
+    const lastSeen = saved.lastSavedAt || saved.startedAt;
+    const away = serviceRunning ? 0 : Math.max(0, Date.now() - lastSeen);
+    const tripObj = {
+      ...saved,
+      endedAt: null,
+      triggers: saved.triggers || [],
+      marks: saved.marks || [],
+      gapMs: (saved.gapMs || 0) + away,
+      resumes: [...(saved.resumes || []), { at: Date.now(), awayMs: away }],
+    };
+    await saveTrip(tripObj);
+    openSession(tripObj, saved.nextSeq ?? 0);
+  }, [openSession]);
+
+  /** Closes a trip that cannot be resumed, keeping the data saved so far. */
+  const finishSaved = useCallback(async (saved) => {
+    await saveTrip({ ...saved, endedAt: saved.lastSavedAt || saved.startedAt, closedAfterInterruption: true });
+  }, []);
+
+  const start = useCallback(async (meta) => {
+    setError(null);
+    if (NativeTripLogger) {
+      try {
+        await NativeTripLogger.start();
+      } catch (e) {
+        setError(e?.message || 'Could not start background logging.');
+        return;
+      }
+    } else {
+      const motion = await ensureMotionPermission();
+      if (motion !== 'granted') {
+        setError('Motion sensor permission is needed to log a trip.');
+        return;
+      }
+      if (!navigator.geolocation) {
+        setError('This device has no GPS access in the browser.');
+        return;
+      }
+    }
+
+    const startedAt = Date.now();
+    const newTrip = {
+      id: `trip-${startedAt}`,
+      startedAt,
+      endedAt: null,
+      ...meta,
+      triggers: [],
+      marks: [],
+      distanceM: 0,
+      samples: 0,
+      gapMs: 0,
+      triggerCount: 0,
+      userAgent: navigator.userAgent,
+    };
+    await saveTrip(newTrip);
+    openSession(newTrip, 0);
+  }, [openSession]);
+
   const mark = useCallback((label) => {
     const t = tripRef.current;
     if (!t) return;
@@ -284,5 +343,5 @@ export function useTripRecorder() {
 
   useEffect(() => () => cleanupRef.current.forEach((fn) => fn()), []);
 
-  return { trip, live, screenAwake, error, start, stop, mark };
+  return { trip, live, screenAwake, error, start, stop, mark, resume, finishSaved };
 }

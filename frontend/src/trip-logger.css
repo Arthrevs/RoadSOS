@@ -28,3 +28,6 @@
 .tl-trips li { border-top: 1px solid #2c3142; padding: 10px 0; }
 .tl-trips li > div:first-child { display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .tl-trips span { color: #9aa0b0; }
+.tl-page .tl-primary-sm { background: #c0392b; border-color: #c0392b; font-weight: 700; }
+.tl-notice { border-color: #b7791f; color: #f6c96b; font-size: 13px; line-height: 1.4; }
+.tl-header button { margin-bottom: 12px; }

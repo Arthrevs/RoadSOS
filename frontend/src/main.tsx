@@ -6,13 +6,14 @@ import './i18n';
 import './style.css';
 import './final-design.css';
 
-// The field-test logger opens at /log or #log, or by default in the test APK
-// (built with `vite build --mode apk`), and is loaded only when used.
+// The field-test logger opens at /log or #log. The test APK (built with
+// `vite build --mode apk`) opens it by default and reaches the main app at #app.
+// It is loaded only when used.
 const TripLogger = React.lazy(() => import('./components/TripLogger'));
 const isLoggerRoute =
   window.location.pathname === '/log' ||
   window.location.hash === '#log' ||
-  import.meta.env.MODE === 'apk';
+  (import.meta.env.MODE === 'apk' && window.location.hash !== '#app');
 
 ReactDOM.createRoot(document.getElementById('app')!).render(
   <React.StrictMode>

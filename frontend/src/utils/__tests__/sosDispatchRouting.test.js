@@ -17,7 +17,7 @@
  *      browser side effect for each country class.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { isWaCountry, buildSosLinks, autoFireSos } from '../sosDispatch';
+import { isWaCountry, buildSosLinks, autoFireSos, chooseSosChannel, sosNumbers } from '../sosDispatch';
 
 // ─── Mock the medical-ID storage so we can control the contact list ──────
 vi.mock('../medicalId', () => ({
@@ -143,5 +143,26 @@ describe('autoFireSos — country-driven side effects', () => {
     expect(channel).toBeNull();
     expect(window.open).not.toHaveBeenCalled();
     expect(window.location.href).toBe('');
+  });
+});
+
+describe('chooseSosChannel (automatic send in the Android app)', () => {
+
+  it('sends directly when the app can send SMS', () => {
+    expect(chooseSosChannel({ nativeSmsReady: true, countryCode: 'IN', demo: false })).toBe('native_sms');
+  });
+
+  it('never sends a real SMS on its own in demo mode', () => {
+    expect(chooseSosChannel({ nativeSmsReady: true, countryCode: 'IN', demo: true })).toBe('wa');
+  });
+
+  it('falls back to WhatsApp or SMS app without permission', () => {
+    expect(chooseSosChannel({ nativeSmsReady: false, countryCode: 'IN' })).toBe('wa');
+    expect(chooseSosChannel({ nativeSmsReady: false, countryCode: 'US' })).toBe('sms');
+  });
+
+  it('cleans numbers and drops empty ones', () => {
+    expect(sosNumbers({ contacts: [{ phone: '+91 98765-43210' }, { phone: ' ' }] })).toEqual(['+919876543210']);
+    expect(sosNumbers(null)).toEqual([]);
   });
 });
