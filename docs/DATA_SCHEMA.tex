@@ -1,6 +1,5 @@
-\hypertarget{roadsos-structured-database-documentation}{%
 \section{RoadSOS --- Structured Database
-Documentation}\label{roadsos-structured-database-documentation}}
+Documentation}\label{roadsos-structured-database-documentation}
 
 \textbf{Submission artifact for Section 7.1 of the IIT Madras Road
 Safety Hackathon 2026 rulebook:} \textgreater{} \emph{``Structured
@@ -11,17 +10,15 @@ its schema, its source, and how it is consumed by the runtime.
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\hypertarget{emergency-numbers-database}{%
 \subsection{1. Emergency Numbers
-Database}\label{emergency-numbers-database}}
+Database}\label{emergency-numbers-database}
 
 \textbf{Authoritative source:}
 \texttt{backend/data/emergency\_seed.json} \textbf{Frontend bundle
 (generated):} \texttt{frontend/src/utils/emergencyNumbers.js}
 \textbf{Endpoint exposing it:} \texttt{GET\ /offline-pack}
 
-\hypertarget{coverage}{%
-\subsubsection{1.1 Coverage}\label{coverage}}
+\subsubsection{1.1 Coverage}\label{coverage}
 
 \begin{longtable}[]{@{}ll@{}}
 \toprule\noalign{}
@@ -41,8 +38,7 @@ File size (raw JSON) & \textasciitilde28 KB \\
 File size (gzipped) & \textasciitilde9 KB \\
 \end{longtable}
 
-\hypertarget{schema}{%
-\subsubsection{1.2 Schema}\label{schema}}
+\subsubsection{1.2 Schema}\label{schema}
 
 \begin{verbatim}
 {
@@ -56,8 +52,7 @@ File size (gzipped) & \textasciitilde9 KB \\
 }
 \end{verbatim}
 
-\hypertarget{example-record}{%
-\subsubsection{1.3 Example record}\label{example-record}}
+\subsubsection{1.3 Example record}\label{example-record}
 
 \begin{verbatim}
 {
@@ -71,9 +66,8 @@ File size (gzipped) & \textasciitilde9 KB \\
 }
 \end{verbatim}
 
-\hypertarget{data-sourcing-verification}{%
 \subsubsection{1.4 Data sourcing \&
-verification}\label{data-sourcing-verification}}
+verification}\label{data-sourcing-verification}
 
 Primary source: \textbf{Wikipedia ``List of emergency telephone
 numbers''} (canonical, government-maintained). Each entry was
@@ -86,8 +80,7 @@ most-publicised national number is recorded. For countries where 112 is
 universally accepted as a fallback (e.g.~all GSM networks),
 \texttt{general} is set to \texttt{112}.
 
-\hypertarget{update-policy}{%
-\subsubsection{1.5 Update policy}\label{update-policy}}
+\subsubsection{1.5 Update policy}\label{update-policy}
 
 Static. Emergency numbers change roughly once per decade. Changes are
 made by editing \texttt{backend/data/emergency\_seed.json} and
@@ -100,30 +93,27 @@ python scripts/sync_emergency_numbers.py
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\hypertarget{osm-category-classification-map}{%
 \subsection{2. OSM Category Classification
-Map}\label{osm-category-classification-map}}
+Map}\label{osm-category-classification-map}
 
 \textbf{Source:} \texttt{backend/services/overpass\_service.py} →
 \texttt{CATEGORY\_MAP} \textbf{Purpose:} Maps OpenStreetMap tag (key,
 value) pairs to the six visible RoadSOS contact categories.
 
-\hypertarget{schema-1}{%
-\subsubsection{2.1 Schema}\label{schema-1}}
+\subsubsection{2.1 Schema}\label{schema-1}
 
 \begin{verbatim}
 CATEGORY_MAP: list[tuple[tuple[str, str], str]]
 # [ ((osm_key, osm_value), roadsos_category), ... ]
 \end{verbatim}
 
-\hypertarget{full-mapping}{%
-\subsubsection{2.2 Full mapping}\label{full-mapping}}
+\subsubsection{2.2 Full mapping}\label{full-mapping}
 
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2500}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}@{}}
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 OSM Key
@@ -175,9 +165,8 @@ showrooms \\
 dealers \\
 \end{longtable}
 
-\hypertarget{category-alignment-with-rulebook}{%
 \subsubsection{2.3 Category alignment with
-rulebook}\label{category-alignment-with-rulebook}}
+rulebook}\label{category-alignment-with-rulebook}
 
 The rulebook (Section 1.3.3 ``Key Aspects for Coders to Include'')
 explicitly lists: - Nearest \textbf{Police Station} → \texttt{police}
@@ -191,16 +180,14 @@ All six rulebook-mandated categories are covered.
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\hypertarget{search-result-contact-object}{%
 \subsection{3. Search Result Contact
-Object}\label{search-result-contact-object}}
+Object}\label{search-result-contact-object}
 
 \textbf{Source:} \texttt{backend/services/overpass\_service.py} →
 \texttt{parse\_element()} \textbf{Returned by:} \texttt{GET\ /search},
 \texttt{POST\ /triage}, cached in \texttt{localStorage}
 
-\hypertarget{schema-2}{%
-\subsubsection{3.1 Schema}\label{schema-2}}
+\subsubsection{3.1 Schema}\label{schema-2}
 
 \begin{verbatim}
 {
@@ -219,14 +206,12 @@ Object}\label{search-result-contact-object}}
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\hypertarget{triage-requestresponse}{%
-\subsection{4. Triage Request/Response}\label{triage-requestresponse}}
+\subsection{4. Triage Request/Response}\label{triage-requestresponse}
 
 \textbf{Endpoint:} \texttt{POST\ /triage} \textbf{Source:}
 \texttt{backend/services/ai\_triage.py}
 
-\hypertarget{request-schema}{%
-\subsubsection{4.1 Request schema}\label{request-schema}}
+\subsubsection{4.1 Request schema}\label{request-schema}
 
 \begin{verbatim}
 {
@@ -236,8 +221,7 @@ Object}\label{search-result-contact-object}}
 }
 \end{verbatim}
 
-\hypertarget{response-schema}{%
-\subsubsection{4.2 Response schema}\label{response-schema}}
+\subsubsection{4.2 Response schema}\label{response-schema}
 
 \begin{verbatim}
 {
@@ -246,14 +230,13 @@ Object}\label{search-result-contact-object}}
 }
 \end{verbatim}
 
-\hypertarget{priority-matrix-rule-based-fallback}{%
 \subsubsection{4.3 Priority matrix (rule-based
-fallback)}\label{priority-matrix-rule-based-fallback}}
+fallback)}\label{priority-matrix-rule-based-fallback}
 
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 \texttt{injured}
@@ -280,15 +263,12 @@ Within each tier, contacts are sorted by ascending distance.
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\hypertarget{dispatch-summary-request}{%
-\subsection{5. Dispatch Summary
-Request}\label{dispatch-summary-request}}
+\subsection{5. Dispatch Summary Request}\label{dispatch-summary-request}
 
 \textbf{Endpoint:} \texttt{POST\ /dispatch-summary} \textbf{Source:}
 \texttt{backend/services/dispatch\_service.py}
 
-\hypertarget{request-schema-1}{%
-\subsubsection{5.1 Request schema}\label{request-schema-1}}
+\subsubsection{5.1 Request schema}\label{request-schema-1}
 
 \begin{verbatim}
 {
@@ -300,8 +280,7 @@ Request}\label{dispatch-summary-request}}
 }
 \end{verbatim}
 
-\hypertarget{response-schema-1}{%
-\subsubsection{5.2 Response schema}\label{response-schema-1}}
+\subsubsection{5.2 Response schema}\label{response-schema-1}
 
 \begin{verbatim}
 {
@@ -312,14 +291,12 @@ Request}\label{dispatch-summary-request}}
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\hypertarget{health-check-response}{%
-\subsection{6. Health Check Response}\label{health-check-response}}
+\subsection{6. Health Check Response}\label{health-check-response}
 
 \textbf{Endpoint:} \texttt{GET\ /health} \textbf{Source:}
 \texttt{backend/services/health\_service.py}
 
-\hypertarget{schema-3}{%
-\subsubsection{6.1 Schema}\label{schema-3}}
+\subsubsection{6.1 Schema}\label{schema-3}
 
 \begin{verbatim}
 {
@@ -339,20 +316,18 @@ Request}\label{dispatch-summary-request}}
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\hypertarget{in-memory-ttl-cache}{%
-\subsection{7. In-Memory TTL Cache}\label{in-memory-ttl-cache}}
+\subsection{7. In-Memory TTL Cache}\label{in-memory-ttl-cache}
 
 \textbf{Source:} \texttt{backend/services/cache.py} → \texttt{TTLCache}
 \textbf{Not persisted to disk} --- rebuilt on each process start.
 
-\hypertarget{instances}{%
-\subsubsection{7.1 Instances}\label{instances}}
+\subsubsection{7.1 Instances}\label{instances}
 
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2500}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 6\tabcolsep) * \real{0.2500}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 6\tabcolsep) * \real{0.2500}}@{}}
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 Cache
@@ -375,8 +350,7 @@ per (lat, lon, radius) \\
 \texttt{\{landmark,\ country\_code\}} per (lat, lon) \\
 \end{longtable}
 
-\hypertarget{cache-key-format}{%
-\subsubsection{7.2 Cache key format}\label{cache-key-format}}
+\subsubsection{7.2 Cache key format}\label{cache-key-format}
 
 \begin{verbatim}
 {lat:.4f}_{lon:.4f}_{suffix}
@@ -387,17 +361,15 @@ so sub-meter GPS jitter does not cause cache misses.
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\hypertarget{frontend-local-cache-offlinedb.js}{%
 \subsection{8. Frontend Local Cache
-(offlineDB.js)}\label{frontend-local-cache-offlinedb.js}}
+(offlineDB.js)}\label{frontend-local-cache-offlinedb.js}
 
 \textbf{Source:} \texttt{frontend/src/utils/offlineDB.js}
 \textbf{Storage:} \texttt{localStorage} \textbf{Purpose:}
 Last-known-good results when the user is fully offline.
 
-\hypertarget{schema-localstorage-value-json-encoded}{%
 \subsubsection{8.1 Schema (localStorage value,
-JSON-encoded)}\label{schema-localstorage-value-json-encoded}}
+JSON-encoded)}\label{schema-localstorage-value-json-encoded}
 
 \begin{verbatim}
 {
@@ -409,8 +381,7 @@ JSON-encoded)}\label{schema-localstorage-value-json-encoded}}
 }
 \end{verbatim}
 
-\hypertarget{ttl}{%
-\subsubsection{8.2 TTL}\label{ttl}}
+\subsubsection{8.2 TTL}\label{ttl}
 
 24 hours. Older entries are returned with a ``stale'' indicator but not
 silently discarded --- a stale cached contact is better than nothing in
@@ -418,17 +389,16 @@ an emergency.
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\hypertarget{service-worker-cache-strategy}{%
 \subsection{9. Service Worker Cache
-Strategy}\label{service-worker-cache-strategy}}
+Strategy}\label{service-worker-cache-strategy}
 
 \textbf{Source:} \texttt{frontend/public/sw.js} (Workbox)
 \textbf{Storage:} Cache Storage API (managed by browser)
 
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 4\tabcolsep) * \real{0.3333}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 4\tabcolsep) * \real{0.3333}}@{}}
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 Pattern
@@ -451,16 +421,15 @@ deploys \\
 
 \begin{center}\rule{0.5\linewidth}{0.5pt}\end{center}
 
-\hypertarget{summary-all-persistent-structures}{%
 \subsection{10. Summary --- All persistent
-structures}\label{summary-all-persistent-structures}}
+structures}\label{summary-all-persistent-structures}
 
 \begin{longtable}[]{@{}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.2000}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.2000}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.2000}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.2000}}
-  >{\raggedright\arraybackslash}p{(\columnwidth - 8\tabcolsep) * \real{0.2000}}@{}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}
+  >{\raggedright\arraybackslash}p{(\linewidth - 8\tabcolsep) * \real{0.2000}}@{}}
 \toprule\noalign{}
 \begin{minipage}[b]{\linewidth}\raggedright
 \#
