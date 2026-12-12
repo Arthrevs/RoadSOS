@@ -383,5 +383,11 @@
   "permissions.shared": "dibagikan.",
   "permissions.got_it": "Mengerti",
   "tutorial.icon.offline": "Simpan informasi tentang wilayah Anda agar tersedia bahkan saat offline",
-  "sidebar.save_area": "Simpan Area untuk Offline"
+  "sidebar.save_area": "Simpan Area untuk Offline",
+  "dispatch.since_alert": "WAKTU SEJAK PERINGATAN",
+  "card.can_treat": "Dapat menangani cedera serius",
+  "card.cannot_treat": "Tidak dapat menangani cedera serius",
+  "card.capability_unknown": "Kemampuan perawatan belum dikonfirmasi",
+  "card.checked_on": "diperiksa",
+  "crash.sms_auto_sent": "SMS terkirim otomatis ke {{sent}} dari {{total}} kontak"
 }

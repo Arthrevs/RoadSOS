@@ -383,5 +383,11 @@
   "permissions.shared": "Paylaşıldı.",
   "permissions.got_it": "Anladım",
   "tutorial.icon.offline": "Çevrimdışıyken bile kullanılabilir olmak için bölgenizle ilgili bilgileri kaydedin",
-  "sidebar.save_area": "Alanı Çevrimdışına Kaydet"
+  "sidebar.save_area": "Alanı Çevrimdışına Kaydet",
+  "dispatch.since_alert": "UYARIDAN BU YANA GEÇEN SÜRE",
+  "card.can_treat": "Ağır yaralanmayı tedavi edebilir",
+  "card.cannot_treat": "Ağır yaralanmayı tedavi edemez",
+  "card.capability_unknown": "Tedavi kapasitesi doğrulanmadı",
+  "card.checked_on": "kontrol edildi",
+  "crash.sms_auto_sent": "SMS {{total}} kişiden {{sent}} kişiye otomatik gönderildi"
 }

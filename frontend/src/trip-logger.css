@@ -31,3 +31,5 @@
 .tl-page .tl-primary-sm { background: #c0392b; border-color: #c0392b; font-weight: 700; }
 .tl-notice { border-color: #b7791f; color: #f6c96b; font-size: 13px; line-height: 1.4; }
 .tl-header button { margin-bottom: 12px; }
+.tl-page .tl-real { border: 1px solid #c0392b; border-radius: 8px; padding: 10px; }
+.tl-page .tl-real span { font-size: 13px; line-height: 1.4; }

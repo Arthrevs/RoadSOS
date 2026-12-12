@@ -63,7 +63,7 @@ describe('accelerometer confirmation', () => {
     det.onGps(60, 0);
     det.onGps(60, 1000);
     det.onAccel(5, 2500);
-    expect(det.onGps(2, 3000)).toEqual({ t: 3000, trigger: 'gps+accel' });
+    expect(det.onGps(2, 3000)).toMatchObject({ t: 3000, trigger: 'gps+accel' });
   });
 
   it('a spike after the stop does not raise a second alert inside the cooldown', () => {
@@ -96,6 +96,16 @@ describe('fix time vs arrival time', () => {
     det.onGps(60, 0, 5_000);
     det.onGps(60, 1_000, 6_000);
     det.onAccel(5, 6_500);
-    expect(det.onGps(2, 2_000, 7_000)).toEqual({ t: 7_000, trigger: 'gps+accel' });
+    expect(det.onGps(2, 2_000, 7_000)).toMatchObject({ t: 7_000, trigger: 'gps+accel' });
+  });
+});
+
+describe('alert reports the speed before the stop', () => {
+  it('includes the highest speed in the window as fromKmh', () => {
+    const d = createCrashDetector();
+    d.onGps(55, 0);
+    d.onGps(62, 1000);
+    const hit = d.onGps(2, 2000);
+    expect(hit.fromKmh).toBe(62);
   });
 });

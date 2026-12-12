@@ -4,6 +4,8 @@ import { deleteTrip, exportTrip, listTrips } from '../utils/tripStore';
 import { summarizeTrips } from '../utils/tripMath';
 import { saveExport } from '../utils/tripExport';
 import { NativeTripLogger } from '../utils/nativeTripLogger';
+import { NativeSms } from '../utils/nativeSms';
+import { getEmergencyContacts } from '../utils/medicalId';
 import '../trip-logger.css';
 
 // Internal field-testing screen for the team, so it is English-only and kept
@@ -70,8 +72,18 @@ function SetupForm({ onStart, error }) {
   });
   const set = (k) => (v) => setMeta((m) => ({ ...m, [k]: v }));
 
-  const begin = () => {
-    try { localStorage.setItem('roadsos:trip-meta', JSON.stringify({ ...meta, notes: '' })); } catch { /* ignore */ }
+  const contactCount = NativeTripLogger ? getEmergencyContacts().length : 0;
+
+  const begin = async () => {
+    // Real alerts never carry over to the next trip: each one is a choice.
+    try { localStorage.setItem('roadsos:trip-meta', JSON.stringify({ ...meta, notes: '', realAlerts: false })); } catch { /* ignore */ }
+    if (meta.realAlerts && NativeSms) {
+      const access = await NativeSms.requestAccess().catch(() => ({ granted: false }));
+      if (!access.granted) {
+        onStart({ ...meta, realAlerts: false });
+        return;
+      }
+    }
     onStart(meta);
   };
 
@@ -106,6 +118,22 @@ function SetupForm({ onStart, error }) {
         <span>Notes (route, phone model)</span>
         <input value={meta.notes} onChange={(e) => set('notes')(e.target.value)} maxLength={200} />
       </label>
+      {NativeTripLogger && (
+        <label className="tl-field tl-check tl-real">
+          <input
+            type="checkbox"
+            checked={!!meta.realAlerts}
+            disabled={contactCount === 0}
+            onChange={(e) => set('realAlerts')(e.target.checked)}
+          />
+          <span>
+            Send real alerts to my emergency contacts on this trip.{' '}
+            {contactCount === 0
+              ? 'Add contacts in the RoadSOS app (ID button) first.'
+              : `A sudden stop sounds an alarm; if you do not tap I'm OK within 30 s, ${contactCount} contact(s) get an SMS with your location. Leave this off for test trips.`}
+          </span>
+        </label>
+      )}
       {error && <p className="tl-error">{error}</p>}
       <button className="tl-primary" onClick={begin}>Start logging</button>
     </div>
@@ -117,7 +145,10 @@ function LiveView({ trip, live, screenAwake, onMark, onStop }) {
   return (
     <div className="tl-card tl-live">
       <div className="tl-status">
-        <span className="tl-dot" /> Logging · record only, no alerts are sent
+        <span className="tl-dot" />{' '}
+        {trip?.realAlerts
+          ? 'Logging · REAL ALERTS ON: a sudden stop texts your contacts unless cancelled'
+          : 'Logging · record only, no alerts are sent'}
       </div>
       {!screenAwake && (
         <p className="tl-error">Screen may turn off. Keep this page open or logging will pause.</p>
@@ -137,7 +168,7 @@ function LiveView({ trip, live, screenAwake, onMark, onStop }) {
       {live?.triggers?.length > 0 && (
         <ul className="tl-list">
           {live.triggers.map((h) => (
-            <li key={h.t}>{new Date(h.t).toLocaleTimeString()} · {h.trigger} · {fmt(h.speedKmh, 0)} km/h</li>
+            <li key={h.t}>{new Date(h.t).toLocaleTimeString()} · {h.trigger} · {fmt(h.fromKmh, 0)} → {fmt(h.speedKmh, 0)} km/h</li>
           ))}
         </ul>
       )}

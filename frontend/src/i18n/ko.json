@@ -383,5 +383,11 @@
   "permissions.shared": "공유.",
   "permissions.got_it": "알았어요",
   "tutorial.icon.offline": "오프라인에서도 사용할 수 있도록 해당 지역에 대한 정보를 저장하세요.",
-  "sidebar.save_area": "오프라인용 영역 저장"
+  "sidebar.save_area": "오프라인용 영역 저장",
+  "dispatch.since_alert": "경보 후 경과 시간",
+  "card.can_treat": "중상 치료 가능",
+  "card.cannot_treat": "중상 치료 불가",
+  "card.capability_unknown": "치료 능력 미확인",
+  "card.checked_on": "확인일",
+  "crash.sms_auto_sent": "연락처 {{total}}명 중 {{sent}}명에게 SMS 자동 전송됨"
 }

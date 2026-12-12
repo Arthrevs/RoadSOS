@@ -33,12 +33,14 @@ export function createCrashDetector(overrides = {}) {
   let gpsCollapseAt = null;
   let accelSpikeAt = null;
   let lastFiredAt = -Infinity;
+  // Speed just before the most recent collapse, reported with the alert.
+  let collapseFromKmh = null;
 
   function fire(t, trigger) {
     // The app's de-dup flag blocks repeat alerts until the cooldown ends.
     if (t - lastFiredAt < cfg.cooldownMs) return null;
     lastFiredAt = t;
-    return { t, trigger };
+    return { t, trigger, fromKmh: collapseFromKmh };
   }
 
   // `t` is the fix's own timestamp, used for the speed window as in the app.
@@ -60,6 +62,7 @@ export function createCrashDetector(overrides = {}) {
 
     history = [];
     gpsCollapseAt = now;
+    collapseFromKmh = Math.max(...fast.map((e) => e.speedKmh));
     const confirmed = accelSpikeAt !== null && now - accelSpikeAt <= cfg.accelConfirmMs;
     return fire(now, confirmed ? 'gps+accel' : 'gps_velocity');
   }

@@ -383,5 +383,11 @@
   "permissions.shared": "ভাগ করা",
   "permissions.got_it": "বুঝেছি",
   "tutorial.icon.offline": "অফলাইনে থাকা অবস্থায়ও আপনার এলাকা সম্পর্কে তথ্য সংরক্ষণ করুন",
-  "sidebar.save_area": "অফলাইনের জন্য এলাকা সংরক্ষণ করুন"
+  "sidebar.save_area": "অফলাইনের জন্য এলাকা সংরক্ষণ করুন",
+  "dispatch.since_alert": "সতর্কবার্তার পর সময়",
+  "card.can_treat": "গুরুতর আঘাতের চিকিৎসা করতে পারে",
+  "card.cannot_treat": "গুরুতর আঘাতের চিকিৎসা করতে পারে না",
+  "card.capability_unknown": "চিকিৎসার সক্ষমতা নিশ্চিত নয়",
+  "card.checked_on": "যাচাই করা হয়েছে",
+  "crash.sms_auto_sent": "{{total}} জনের মধ্যে {{sent}} জন পরিচিতিকে SMS নিজে থেকে পাঠানো হয়েছে"
 }

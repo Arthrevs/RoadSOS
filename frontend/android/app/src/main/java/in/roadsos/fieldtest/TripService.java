@@ -16,13 +16,22 @@ import android.hardware.SensorManager;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.media.AudioAttributes;
+import android.media.RingtoneManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.telephony.SmsManager;
 
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
+
+import java.util.ArrayList;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -40,7 +49,12 @@ import java.nio.ByteOrder;
 public class TripService extends Service implements SensorEventListener, LocationListener {
 
     static final String CHANNEL_ID = "trip-logging";
+    static final String ALERT_CHANNEL_ID = "crash-alert";
     static final int NOTIFICATION_ID = 4107;
+    static final int ALERT_NOTIFICATION_ID = 4108;
+    static final String ACTION_CANCEL_ALERT = "in.roadsos.fieldtest.CANCEL_ALERT";
+    // Time to pull the phone out and cancel before contacts are texted.
+    static final long ALERT_COUNTDOWN_MS = 30_000;
     // Roughly 14 hours of samples; beyond that the oldest unsent data is dropped
     // rather than letting the app run out of memory.
     static final int MAX_BUFFERED_FLOATS = 4 * 60 * 3600 * 14;
@@ -60,6 +74,16 @@ public class TripService extends Service implements SensorEventListener, Locatio
     private long droppedFloats = 0;
     private Location lastFix = null;
 
+    // Real alerts: off for field-test trips, so false alarms never text anyone.
+    private boolean started = false;
+    private boolean alertsOn = false;
+    private String[] alertNumbers = new String[0];
+    private String riderName = "";
+    private final CrashRule rule = new CrashRule();
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private Runnable pendingSend = null;
+    private JSONObject lastAlert = null;
+
     static TripService get() {
         return instance;
     }
@@ -73,7 +97,20 @@ public class TripService extends Service implements SensorEventListener, Locatio
     @Override
     @SuppressLint("MissingPermission")
     public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && ACTION_CANCEL_ALERT.equals(intent.getAction())) {
+            cancelAlert();
+            return START_STICKY;
+        }
+        if (intent != null && intent.hasExtra("alerts")) {
+            alertsOn = intent.getBooleanExtra("alerts", false);
+            String[] numbers = intent.getStringArrayExtra("numbers");
+            alertNumbers = numbers != null ? numbers : new String[0];
+            String name = intent.getStringExtra("name");
+            riderName = name != null ? name : "";
+        }
         startInForeground();
+        if (started) return START_STICKY;
+        started = true;
 
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "roadsos:trip");
@@ -108,8 +145,10 @@ public class TripService extends Service implements SensorEventListener, Locatio
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE);
         Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("RoadSOS is logging this trip")
-            .setContentText("Record only. No alerts are sent.")
+            .setContentTitle(alertsOn ? "RoadSOS is watching this trip" : "RoadSOS is logging this trip")
+            .setContentText(alertsOn
+                ? "Real alerts on: a sudden stop texts your contacts unless you cancel."
+                : "Record only. No alerts are sent.")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(true)
             .setContentIntent(pi)
@@ -144,6 +183,8 @@ public class TripService extends Service implements SensorEventListener, Locatio
             accel[accelLen++] = event.values[2];
             samples++;
         }
+        CrashRule.Hit hit = rule.onAccel(CrashRule.gForce(event.values[0], event.values[1], event.values[2]), now);
+        if (hit != null) onCrash(hit);
     }
 
     @Override
@@ -165,6 +206,10 @@ public class TripService extends Service implements SensorEventListener, Locatio
             }
         } catch (Exception ignored) {
             // A malformed fix is skipped rather than stopping the trip.
+        }
+        if (location.hasSpeed()) {
+            CrashRule.Hit hit = rule.onGps(location.getSpeed() * 3.6, location.getTime(), System.currentTimeMillis());
+            if (hit != null) onCrash(hit);
         }
     }
 
@@ -195,10 +240,127 @@ public class TripService extends Service implements SensorEventListener, Locatio
         }
     }
 
+    // ─── Real crash alerts ──────────────────────────────────────────────────
+
+    private void onCrash(CrashRule.Hit hit) {
+        if (!alertsOn || pendingSend != null) return;
+        try {
+            lastAlert = new JSONObject();
+            lastAlert.put("t", hit.t);
+            lastAlert.put("trigger", hit.trigger);
+            lastAlert.put("state", "counting_down");
+        } catch (Exception ignored) {
+            // Status reporting is best effort.
+        }
+        showAlertNotification();
+        pendingSend = this::sendAlertSms;
+        handler.postDelayed(pendingSend, ALERT_COUNTDOWN_MS);
+    }
+
+    private void showAlertNotification() {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            NotificationChannel channel = new NotificationChannel(ALERT_CHANNEL_ID, "Crash alert", NotificationManager.IMPORTANCE_HIGH);
+            channel.enableVibration(true);
+            channel.setVibrationPattern(new long[] {0, 800, 400, 800, 400, 800});
+            channel.setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build());
+            channel.setBypassDnd(true);
+            nm.createNotificationChannel(channel);
+        }
+        Intent cancel = new Intent(this, TripService.class).setAction(ACTION_CANCEL_ALERT);
+        PendingIntent cancelPi = PendingIntent.getService(this, 1, cancel, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent openPi = PendingIntent.getActivity(this, 2, open, PendingIntent.FLAG_IMMUTABLE);
+        Notification n = new NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setContentTitle("Possible crash detected")
+            .setContentText("Texting your emergency contacts in 30 s. Tap I'm OK to cancel.")
+            .setPriority(NotificationCompat.PRIORITY_MAX)
+            .setCategory(NotificationCompat.CATEGORY_ALARM)
+            .setOngoing(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setWhen(System.currentTimeMillis() + ALERT_COUNTDOWN_MS)
+            .setFullScreenIntent(openPi, true)
+            .setContentIntent(openPi)
+            .addAction(android.R.drawable.ic_menu_close_clear_cancel, "I'm OK, cancel", cancelPi)
+            .build();
+        n.flags |= Notification.FLAG_INSISTENT;
+        nm.notify(ALERT_NOTIFICATION_ID, n);
+    }
+
+    private void cancelAlert() {
+        if (pendingSend == null) return;
+        handler.removeCallbacks(pendingSend);
+        pendingSend = null;
+        setAlertState("cancelled", 0);
+        updateAlertNotification("Alert cancelled", "No one was texted.");
+    }
+
+    private void sendAlertSms() {
+        pendingSend = null;
+        Double lat = null;
+        Double lon = null;
+        Float acc = null;
+        synchronized (lock) {
+            if (lastFix != null) {
+                lat = lastFix.getLatitude();
+                lon = lastFix.getLongitude();
+                acc = lastFix.hasAccuracy() ? lastFix.getAccuracy() : null;
+            }
+        }
+        int sent = 0;
+        boolean allowed = ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED;
+        if (allowed && alertNumbers.length > 0) {
+            String body = CrashAlertMessage.build(riderName, lat, lon, acc, System.currentTimeMillis());
+            SmsManager sms = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                ? getSystemService(SmsManager.class)
+                : SmsManager.getDefault();
+            ArrayList<String> parts = sms.divideMessage(body);
+            for (String number : alertNumbers) {
+                try {
+                    sms.sendMultipartTextMessage(number, null, parts, null, null);
+                    sent++;
+                } catch (Exception ignored) {
+                    // Try the remaining contacts.
+                }
+            }
+        }
+        setAlertState(sent > 0 ? "sent" : "failed", sent);
+        updateAlertNotification(
+            sent > 0 ? "Emergency SMS sent" : "Could not send emergency SMS",
+            sent > 0 ? "Sent to " + sent + " of " + alertNumbers.length + " contacts with your location." : "Call 112 now if you need help.");
+    }
+
+    private void setAlertState(String state, int sent) {
+        try {
+            if (lastAlert == null) lastAlert = new JSONObject();
+            lastAlert.put("state", state);
+            lastAlert.put("sent", sent);
+        } catch (Exception ignored) {
+            // Status reporting is best effort.
+        }
+    }
+
+    private void updateAlertNotification(String title, String text) {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        Notification n = new NotificationCompat.Builder(this, ALERT_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setOnlyAlertOnce(true)
+            .setSilent(true)
+            .build();
+        nm.notify(ALERT_NOTIFICATION_ID, n);
+    }
+
     JSONObject status() throws Exception {
         synchronized (lock) {
             JSONObject out = new JSONObject();
             out.put("running", true);
+            out.put("alerts", alertsOn);
+            if (lastAlert != null) out.put("lastAlert", new JSONObject(lastAlert.toString()));
             out.put("samples", samples);
             out.put("buffered", accelLen / 4);
             if (lastFix != null) {
@@ -211,6 +373,7 @@ public class TripService extends Service implements SensorEventListener, Locatio
 
     @Override
     public void onDestroy() {
+        if (pendingSend != null) handler.removeCallbacks(pendingSend);
         if (sensorManager != null) sensorManager.unregisterListener(this);
         if (locationManager != null) locationManager.removeUpdates(this);
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();

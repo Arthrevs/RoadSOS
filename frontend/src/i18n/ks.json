@@ -383,5 +383,11 @@
   "permissions.shared": "shared.",
   "permissions.got_it": "Got it",
   "tutorial.icon.offline": "Save information about your area to be available even when offline",
-  "sidebar.save_area": "Save Area for Offline"
+  "sidebar.save_area": "Save Area for Offline",
+  "dispatch.since_alert": "الرٹ پتہٕ وَقت",
+  "card.can_treat": "سخت زخمُک علاج ہیٚکہِ کٔرِتھ",
+  "card.cannot_treat": "سخت زخمُک علاج ہیٚکہِ نہٕ کٔرِتھ",
+  "card.capability_unknown": "علاجُک قابلیت تصدیق نہٕ",
+  "card.checked_on": "جانچ کوٚرمُت",
+  "crash.sms_auto_sent": "{{total}} مَنٛز {{sent}} رابطن SMS پانَے سوٗزمُت"
 }

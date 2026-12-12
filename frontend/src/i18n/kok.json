@@ -383,5 +383,11 @@
   "permissions.shared": "shared.",
   "permissions.got_it": "Got it",
   "tutorial.icon.offline": "Save information about your area to be available even when offline",
-  "sidebar.save_area": "Save Area for Offline"
+  "sidebar.save_area": "Save Area for Offline",
+  "dispatch.since_alert": "सावधानेचे उपरांतचो वेळ",
+  "card.can_treat": "गंभीर जखमेचेर उपचार करूंक शकता",
+  "card.cannot_treat": "गंभीर जखमेचेर उपचार करूंक शकना",
+  "card.capability_unknown": "उपचार क्षमताय निश्चीत ना",
+  "card.checked_on": "तपासलें",
+  "crash.sms_auto_sent": "{{total}} पैकी {{sent}} संपर्कांक SMS आपसूक धाडलो"
 }

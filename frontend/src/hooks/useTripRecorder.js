@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createCrashDetector, gForceOf } from '../utils/crashDetector';
 import { base64ToFloats, distanceStepM } from '../utils/tripMath';
-import { NativeTripLogger } from '../utils/nativeTripLogger';
+import { NativeTripLogger, serviceOptions } from '../utils/nativeTripLogger';
+import { getEmergencyContacts, getMedicalId } from '../utils/medicalId';
 import { saveChunk, saveTrip } from '../utils/tripStore';
 import { holdScreenAwake } from '../utils/wakeLock';
 
@@ -84,6 +85,11 @@ export function useTripRecorder() {
       recordTrigger(detectorRef.current.onAccel(g, e.at));
     }
     if (chunk.droppedSamples) s.droppedSamples = chunk.droppedSamples;
+    // Data arrives in 10 s batches, so the rate comes from the batch itself.
+    if (raw.length >= 8) {
+      const spanS = (raw[raw.length - 4] - raw[0]) / 1000;
+      if (spanS > 0) s.nativeHz = (raw.length / 4 - 1) / spanS;
+    }
   }, [recordTrigger]);
 
   const flush = useCallback(async () => {
@@ -204,7 +210,9 @@ export function useTripRecorder() {
     const uiTimer = setInterval(() => {
       const s = statsRef.current;
       const nowT = Date.now();
-      s.hz = s.hzCount / Math.max(1, (nowT - s.hzStart) / 1000);
+      s.hz = NativeTripLogger
+        ? s.nativeHz ?? 0
+        : s.hzCount / Math.max(1, (nowT - s.hzStart) / 1000);
       s.hzCount = 0;
       s.hzStart = nowT;
       const t = tripRef.current;
@@ -246,7 +254,7 @@ export function useTripRecorder() {
     }
     if (NativeTripLogger && !serviceRunning) {
       try {
-        await NativeTripLogger.start();
+        await NativeTripLogger.start(serviceOptions(saved, getEmergencyContacts(), getMedicalId().name));
       } catch (e) {
         setError(e?.message || 'Could not restart background logging.');
         return;
@@ -275,7 +283,7 @@ export function useTripRecorder() {
     setError(null);
     if (NativeTripLogger) {
       try {
-        await NativeTripLogger.start();
+        await NativeTripLogger.start(serviceOptions(meta, getEmergencyContacts(), getMedicalId().name));
       } catch (e) {
         setError(e?.message || 'Could not start background logging.');
         return;

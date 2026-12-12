@@ -30,6 +30,7 @@ import { requestMotionPermission } from './hooks/useLocation';
 import { DEMO_MODE } from './utils/demoMode';
 import { startBackendWarmup, subscribeBackendStatus } from './utils/backendWarmup';
 import JudgeTip from './components/JudgeTip';
+import { NativeTripLogger } from './utils/nativeTripLogger';
 
 // ─── Demo location picker ─────────────────────────────────────────────────────
 const DEMO_LOCATIONS = [
@@ -58,11 +59,26 @@ function markOnboarded() {
 }
 
 // ─── App ──────────────────────────────────────────────────────────────────────
+// In the Android build a trip with real alerts runs its own crash alarm and
+// SMS from the background service; the page must not raise a second one.
+async function backgroundAlertsActive() {
+  if (!NativeTripLogger) return false;
+  try {
+    const s = await NativeTripLogger.status();
+    return !!(s.running && s.alerts);
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const { t } = useTranslation();
   const [langPickerOpen, setLangPickerOpen] = useState(() => !hasUserChosenLanguage());
   const [demoIdx, setDemoIdx] = useState(0);
   const [crashOpen, setCrashOpen] = useState(false);
+  const openCrashUnlessServiceWatching = useCallback(() => {
+    backgroundAlertsActive().then((active) => { if (!active) setCrashOpen(true); });
+  }, []);
   const [cat, setCat] = useState("All");
   const [routePlannerOpen, setRoutePlannerOpen] = useState(false);
   // Show Medical ID only AFTER the user picks a language on first launch.
@@ -82,7 +98,7 @@ export default function App() {
     location: gpsLocation,
     error: gpsError,
     loading: gpsLoading,
-  } = useLocation({ onCrashDetected: () => setCrashOpen(true) });
+  } = useLocation({ onCrashDetected: openCrashUnlessServiceWatching });
 
   const isOnline = useNetwork();
   const [mapTheme, setMapTheme] = useState('dark');

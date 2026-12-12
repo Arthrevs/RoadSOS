@@ -383,5 +383,11 @@
   "permissions.shared": "ਸਾਂਝਾ ਕੀਤਾ।",
   "permissions.got_it": "ਮਿਲ ਗਿਆ",
   "tutorial.icon.offline": "ਔਫਲਾਈਨ ਹੋਣ 'ਤੇ ਵੀ ਉਪਲਬਧ ਹੋਣ ਲਈ ਆਪਣੇ ਖੇਤਰ ਬਾਰੇ ਜਾਣਕਾਰੀ ਨੂੰ ਸੁਰੱਖਿਅਤ ਕਰੋ",
-  "sidebar.save_area": "ਔਫਲਾਈਨ ਲਈ ਖੇਤਰ ਨੂੰ ਸੁਰੱਖਿਅਤ ਕਰੋ"
+  "sidebar.save_area": "ਔਫਲਾਈਨ ਲਈ ਖੇਤਰ ਨੂੰ ਸੁਰੱਖਿਅਤ ਕਰੋ",
+  "dispatch.since_alert": "ਚੇਤਾਵਨੀ ਤੋਂ ਬਾਅਦ ਦਾ ਸਮਾਂ",
+  "card.can_treat": "ਗੰਭੀਰ ਸੱਟ ਦਾ ਇਲਾਜ ਕਰ ਸਕਦਾ ਹੈ",
+  "card.cannot_treat": "ਗੰਭੀਰ ਸੱਟ ਦਾ ਇਲਾਜ ਨਹੀਂ ਕਰ ਸਕਦਾ",
+  "card.capability_unknown": "ਇਲਾਜ ਦੀ ਸਮਰੱਥਾ ਦੀ ਪੁਸ਼ਟੀ ਨਹੀਂ",
+  "card.checked_on": "ਜਾਂਚਿਆ ਗਿਆ",
+  "crash.sms_auto_sent": "{{total}} ਵਿੱਚੋਂ {{sent}} ਸੰਪਰਕਾਂ ਨੂੰ SMS ਆਪਣੇ ਆਪ ਭੇਜਿਆ ਗਿਆ"
 }

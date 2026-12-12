@@ -20,7 +20,9 @@ fire reaches someone.
 | Capability ranking (`hospitalCapability.js`) | An unconfirmed hospital is shown as able to treat | Unit | `hospitalCapability.test.js` (12) |
 | SOS channel (`chooseSosChannel`, `sosNumbers`) | Demo sends a real SMS, or a real crash sends nothing | Unit | `sosDispatchRouting.test.js` (+4) |
 | Logger screen `/log` | Recording silently stops, export loses data | Browser run with simulated GPS and motion | Manual, steps in section 3 |
-| Android service, SMS plugin | Sensing stops when the screen is off; SMS not sent | On-device checks | Section 4 |
+| Android service, SMS plugin | Sensing stops when the screen is off; SMS not sent | On-device checks, emulator run | Section 4 |
+| Java crash rule (`CrashRule.java`) | Background alerts follow a different rule from the app | JUnit, plus Vitest threshold parity | `CrashRuleTest` (8), `nativeAlerts.test.js` |
+| Real-alert switch (`serviceOptions`) | A test trip texts contacts on a false alarm | Unit | `nativeAlerts.test.js` |
 | Translations | Missing keys break other languages | Existing `data-integrity.test.js` | Unchanged |
 
 Rules for the unit tests:
@@ -82,6 +84,26 @@ Unrestricted from the logger's Battery settings button first.
 Record per phone: Android version, battery use per hour logging, coverage
 with the screen off, and anything the phone's own battery saver did.
 
+### Emulator results (12 Dec 2026, Pixel 9a image, Android 16)
+
+GPS was driven with `adb emu geo fix` (speed in knots) and the WebView was
+controlled over DevTools.
+
+| Check | Result |
+|---|---|
+| D1 service starts | Pass: foreground service of type location, notification shown |
+| D2 screen off (emulator) | Pass: screen asleep from second 12 of 51; 0.74 km logged for 0.75 km driven, motion at about 60 Hz, 100% sensed |
+| Sudden stop in the logger | Pass: 1 would-alert, `gps_velocity` |
+| D7 automatic SMS | Pass: drive then sudden stop in the main app opened the crash alert; after the countdown the SMS (name, Plus Code, place, coordinates) was sent to the saved contact with no tap, then the dialer opened with 108 |
+| Background real alert, not cancelled | Pass: service raised the alarm notification with a 30 s countdown, then sent its own SMS (name, map link, accuracy, time) and showed "Emergency SMS sent" |
+| Background real alert, I'm OK tapped | Pass: state `cancelled`, 0 SMS sent |
+| Background real alert, screen asleep throughout | Pass: detected and sent with the screen off |
+| Real alerts off (default) | Pass: sudden stops are logged as would-alerts only; nothing is sent |
+| Bugs found and fixed | Motion Hz showed 0 in the APK (data arrives in 10 s batches); the alert line showed the speed after the stop instead of before |
+
+An emulator does not show what a real phone's battery saver does, so D2, D3,
+D4 and D9 must still be run on the Nothing Phone 2 and OnePlus Nord.
+
 ## 5. Field protocol for the README number
 
 - Every trip is a non-crash, so every would-alert is a false alarm.
@@ -103,8 +125,8 @@ with the screen off, and anything the phone's own battery saver did.
 3. **The hook and screens have no automated tests.** A change to
    `useTripRecorder.js` is checked only by the browser run. Adding React
    Testing Library for B1 to B7 is the next step if the hook keeps changing.
-4. **No Java unit tests.** The service's buffer limit and drain are checked
-   on device only.
+4. **The service's buffer limit and drain have no unit tests.** They are
+   checked on the emulator and device only.
 5. **Hospital data is empty** until phone checks are done and a doctor
    reviews the injury profiles. The tools warn while
    `profiles_reviewed_by` is blank.
@@ -114,6 +136,15 @@ with the screen off, and anything the phone's own battery saver did.
    every 10 s. In the APK the service keeps its own buffer, so this applies
    only to the web logger. Checked in the browser run (B6): chunks stay in
    order across a resume and the time away counts as not sensed.
-8. **New screen text is English only** (`dispatch.since_alert` and the
-   capability badges use English fallbacks). Add the keys to all 48 locale
-   files before the submission build.
+8. **The logger and the live alert read GPS differently.** The logger uses
+   the phone's raw GPS through the background service; the main app's crash
+   alert uses the WebView's location, which comes from Google's fused
+   location and smooths speed. On the emulator the fused speed jumped
+   between 0 and 60 km/h for single fixes. Field false-alarm rates therefore
+   describe the rule on raw GPS. Compare the two on one real trip by running
+   the main app and the logger together.
+9. **The main app's crash alert still needs the screen on.** Background
+   alerts work only during a logger trip with "Send real alerts" ticked.
+   The Java rule (`CrashRule.java`) is a copy of the JavaScript one; a
+   Vitest check compares their thresholds and `CrashRuleTest` (8 JUnit
+   tests, `gradlew testDebugUnitTest`) repeats the main cases.

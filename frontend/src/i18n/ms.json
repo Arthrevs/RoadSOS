@@ -383,5 +383,11 @@
   "permissions.shared": "dikongsi bersama.",
   "permissions.got_it": "faham",
   "tutorial.icon.offline": "Simpan maklumat tentang kawasan anda untuk tersedia walaupun semasa di luar talian",
-  "sidebar.save_area": "Simpan Kawasan untuk Luar Talian"
+  "sidebar.save_area": "Simpan Kawasan untuk Luar Talian",
+  "dispatch.since_alert": "MASA SEJAK AMARAN",
+  "card.can_treat": "Boleh merawat kecederaan serius",
+  "card.cannot_treat": "Tidak boleh merawat kecederaan serius",
+  "card.capability_unknown": "Keupayaan rawatan belum disahkan",
+  "card.checked_on": "disemak",
+  "crash.sms_auto_sent": "SMS dihantar secara automatik kepada {{sent}} daripada {{total}} kenalan"
 }

@@ -383,5 +383,11 @@
   "permissions.shared": "geteilt.",
   "permissions.got_it": "Habe es",
   "tutorial.icon.offline": "Speichern Sie Informationen über Ihre Region, um auch offline verfügbar zu sein",
-  "sidebar.save_area": "Bereich für Offline speichern"
+  "sidebar.save_area": "Bereich für Offline speichern",
+  "dispatch.since_alert": "ZEIT SEIT DEM ALARM",
+  "card.can_treat": "Kann schwere Verletzungen behandeln",
+  "card.cannot_treat": "Kann schwere Verletzungen nicht behandeln",
+  "card.capability_unknown": "Behandlungsfähigkeit nicht bestätigt",
+  "card.checked_on": "geprüft",
+  "crash.sms_auto_sent": "SMS automatisch an {{sent}} von {{total}} Kontakten gesendet"
 }

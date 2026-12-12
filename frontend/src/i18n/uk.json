@@ -383,5 +383,11 @@
   "permissions.shared": "спільний доступ.",
   "permissions.got_it": "зрозумів",
   "tutorial.icon.offline": "Зберігайте інформацію про свою місцевість, щоб бути доступною навіть у режимі офлайн",
-  "sidebar.save_area": "Зберегти область для офлайн"
+  "sidebar.save_area": "Зберегти область для офлайн",
+  "dispatch.since_alert": "ЧАС ВІД ТРИВОГИ",
+  "card.can_treat": "Може лікувати тяжкі травми",
+  "card.cannot_treat": "Не може лікувати тяжкі травми",
+  "card.capability_unknown": "Можливість лікування не підтверджена",
+  "card.checked_on": "перевірено",
+  "crash.sms_auto_sent": "SMS автоматично надіслано {{sent}} з {{total}} контактів"
 }

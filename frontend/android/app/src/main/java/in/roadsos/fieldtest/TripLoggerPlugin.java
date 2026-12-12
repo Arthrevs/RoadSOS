@@ -7,6 +7,7 @@ import android.provider.Settings;
 
 import androidx.core.content.ContextCompat;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -48,6 +49,13 @@ public class TripLoggerPlugin extends Plugin {
 
     private void startService(PluginCall call) {
         Intent intent = new Intent(getContext(), TripService.class);
+        // Real alerts are opt-in per trip; field-test trips leave them off.
+        intent.putExtra("alerts", Boolean.TRUE.equals(call.getBoolean("alerts", false)));
+        intent.putExtra("name", call.getString("name", ""));
+        JSArray numbers = call.getArray("numbers", new JSArray());
+        String[] list = new String[numbers.length()];
+        for (int i = 0; i < numbers.length(); i++) list[i] = numbers.optString(i, "");
+        intent.putExtra("numbers", list);
         ContextCompat.startForegroundService(getContext(), intent);
         call.resolve();
     }

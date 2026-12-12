@@ -383,5 +383,11 @@
   "permissions.shared": "शेअर केले.",
   "permissions.got_it": "समजले",
   "tutorial.icon.offline": "ऑफलाइन असतानाही उपलब्ध राहण्यासाठी तुमच्या क्षेत्राची माहिती जतन करा",
-  "sidebar.save_area": "ऑफलाइनसाठी क्षेत्र जतन करा"
+  "sidebar.save_area": "ऑफलाइनसाठी क्षेत्र जतन करा",
+  "dispatch.since_alert": "सूचनेनंतरचा वेळ",
+  "card.can_treat": "गंभीर दुखापतीवर उपचार करू शकते",
+  "card.cannot_treat": "गंभीर दुखापतीवर उपचार करू शकत नाही",
+  "card.capability_unknown": "उपचार क्षमतेची खात्री नाही",
+  "card.checked_on": "तपासले",
+  "crash.sms_auto_sent": "{{total}} पैकी {{sent}} संपर्कांना SMS आपोआप पाठवला"
 }

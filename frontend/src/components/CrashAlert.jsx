@@ -196,7 +196,7 @@ export default function CrashAlert({ open, onConfirm, onCancel, numbers, locatio
       return (
         <div className="crash-sos-sent">
           <div className="crash-sos-sent__header">
-            {`📱 SMS sent automatically to ${sentCount} of ${links.contacts?.length} contacts`}
+            {'📱 '}{t('crash.sms_auto_sent', { sent: sentCount, total: links.contacts?.length })}
           </div>
         </div>
       );

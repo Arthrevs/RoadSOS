@@ -383,5 +383,11 @@
   "permissions.shared": "compartido.",
   "permissions.got_it": "Entiendo",
   "tutorial.icon.offline": "Guarde información sobre su área para que esté disponible incluso sin conexión",
-  "sidebar.save_area": "Guardar área para sin conexión"
+  "sidebar.save_area": "Guardar área para sin conexión",
+  "dispatch.since_alert": "TIEMPO DESDE LA ALERTA",
+  "card.can_treat": "Puede tratar lesiones graves",
+  "card.cannot_treat": "No puede tratar lesiones graves",
+  "card.capability_unknown": "Capacidad de atención no confirmada",
+  "card.checked_on": "verificado",
+  "crash.sms_auto_sent": "SMS enviado automáticamente a {{sent}} de {{total}} contactos"
 }

@@ -383,5 +383,11 @@
   "permissions.shared": "साझा कयल गेल।",
   "permissions.got_it": "बुझलियै",
   "tutorial.icon.offline": "अपन इलाका के बारे मे जानकारी सुरक्षित राखू जे ऑफलाइन रहला पर सेहो उपलब्ध होए",
-  "sidebar.save_area": "ऑफलाइन के लिये क्षेत्र सेव करे |"
+  "sidebar.save_area": "ऑफलाइन के लिये क्षेत्र सेव करे |",
+  "dispatch.since_alert": "चेतावनीक बादक समय",
+  "card.can_treat": "गंभीर चोटक इलाज क सकैत अछि",
+  "card.cannot_treat": "गंभीर चोटक इलाज नहि क सकैत अछि",
+  "card.capability_unknown": "इलाजक क्षमताक पुष्टि नहि",
+  "card.checked_on": "जाँचल गेल",
+  "crash.sms_auto_sent": "{{total}} मे सँ {{sent}} संपर्क केँ SMS अपने आप पठाओल गेल"
 }

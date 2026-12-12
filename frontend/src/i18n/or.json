@@ -383,5 +383,11 @@
   "permissions.shared": "ଅଂଶୀଦାର",
   "permissions.got_it": "ପାଇଛି",
   "tutorial.icon.offline": "ଅଫଲାଇନ୍ ସମୟରେ ମଧ୍ୟ ଉପଲବ୍ଧ ହେବାକୁ ଆପଣଙ୍କ କ୍ଷେତ୍ର ବିଷୟରେ ସୂଚନା ସଞ୍ଚୟ କରନ୍ତୁ |",
-  "sidebar.save_area": "ଅଫଲାଇନ୍ ପାଇଁ କ୍ଷେତ୍ର ସଂରକ୍ଷଣ କରନ୍ତୁ |"
+  "sidebar.save_area": "ଅଫଲାଇନ୍ ପାଇଁ କ୍ଷେତ୍ର ସଂରକ୍ଷଣ କରନ୍ତୁ |",
+  "dispatch.since_alert": "ସତର୍କତା ପରେ ସମୟ",
+  "card.can_treat": "ଗୁରୁତର ଆଘାତର ଚିକିତ୍ସା କରିପାରିବ",
+  "card.cannot_treat": "ଗୁରୁତର ଆଘାତର ଚିକିତ୍ସା କରିପାରିବ ନାହିଁ",
+  "card.capability_unknown": "ଚିକିତ୍ସା କ୍ଷମତା ନିଶ୍ଚିତ ନୁହେଁ",
+  "card.checked_on": "ଯାଞ୍ଚ ହୋଇଛି",
+  "crash.sms_auto_sent": "{{total}} ମଧ୍ୟରୁ {{sent}} ଯୋଗାଯୋଗକୁ SMS ଆପେ ଆପେ ପଠାଗଲା"
 }

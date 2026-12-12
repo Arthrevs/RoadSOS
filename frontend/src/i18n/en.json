@@ -383,5 +383,11 @@
   "permissions.shared": "shared.",
   "permissions.got_it": "Got it",
   "tutorial.icon.offline": "Save information about your area to be available even when offline",
-  "sidebar.save_area": "Save Area for Offline"
+  "sidebar.save_area": "Save Area for Offline",
+  "dispatch.since_alert": "TIME SINCE ALERT",
+  "card.can_treat": "Can treat serious injury",
+  "card.cannot_treat": "Cannot treat serious injury",
+  "card.capability_unknown": "Treatment ability not confirmed",
+  "card.checked_on": "checked",
+  "crash.sms_auto_sent": "SMS sent automatically to {{sent}} of {{total}} contacts"
 }
