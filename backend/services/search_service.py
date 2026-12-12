@@ -1,8 +1,8 @@
 """GET /search orchestrator.
 
 Strategy (v1.2 — dual-source parallel):
-1. Fire Overpass (OSM), Google Places, and Nominatim reverse geocode
-   *in parallel* via asyncio.gather. Each runs independently — one
+1. Fire OpenStreetMap (Overpass, Nominatim, Photon), Google Places, and
+   Nominatim reverse geocode *in parallel* via asyncio.gather. Each runs independently — one
    failing never blocks the others.
 2. Merge results, deduplicate by phone digits then by lowercased name.
 3. If <3 contacts have a dialable phone, run Google phone enrichment
@@ -31,8 +31,10 @@ from fastapi import APIRouter, Depends, Query, Request
 from services.geocoder import reverse_geocode
 from services.googleplaces_service import enrich_missing_phones, search_nearby_places
 from services.health_service import record_search
+from services.nominatim_places import fetch_nominatim
 from services.overpass_service import build_and_fetch_query
 from services.phone_utils import phones_match
+from services.photon_service import fetch_photon
 from services.rate_limiter import get_client_ip, search_limiter
 
 logger = logging.getLogger(__name__)
@@ -79,6 +81,9 @@ OVERPASS_BUDGET_S = (
 )
 GOOGLE_BUDGET_S = 12.0
 ENRICH_BUDGET_S = 5.0  # capped at 6 lookups, typically finish in <2 s
+# Once another source has answered, how much longer to wait for Overpass (which adds
+# phone numbers) before replying without it.
+OVERPASS_GRACE_S = 2.5
 
 
 async def _with_budget(coro, budget_s: float, label: str, fallback):
@@ -120,6 +125,32 @@ async def _safe_overpass(lat: float, lon: float, radius: int = 8000) -> list[dic
             logger.warning("Overpass wide-radius expansion failed: %s", exc)
 
     return results
+
+
+async def _safe_osm(lat: float, lon: float) -> list[dict]:
+    """OpenStreetMap contacts from three independent public servers.
+
+    Overpass is the richest source, but Nominatim and Photon are asked at the
+    same time so that one server being down or blocked never empties the
+    list. Once they answer, Overpass gets a short grace period. Entries with
+    phone numbers (Overpass, then Nominatim) come first and win duplicates.
+    """
+    overpass = asyncio.create_task(_safe_overpass(lat, lon))
+    try:
+        nominatim, photon = await asyncio.gather(
+            _with_budget(fetch_nominatim(lat, lon), OVERPASS_BUDGET_S, "nominatim", []),
+            _with_budget(fetch_photon(lat, lon), OVERPASS_BUDGET_S, "photon", []),
+        )
+        if not nominatim and not photon:
+            return await overpass
+        done, _ = await asyncio.wait({overpass}, timeout=OVERPASS_GRACE_S)
+        merged: dict[str, dict] = {}
+        for contact in (overpass.result() if done else []) + nominatim + photon:
+            merged.setdefault(contact.get("id"), contact)
+        return deduplicate(list(merged.values()))
+    finally:
+        if not overpass.done():
+            overpass.cancel()
 
 
 async def _safe_google(lat: float, lon: float, region: str | None) -> list[dict]:
@@ -172,7 +203,7 @@ async def search_facilities(
             "geocode",
             {"landmark": f"{lat:.4f}°, {lon:.4f}°", "country_code": None},
         ),
-        _with_budget(_safe_overpass(lat, lon), OVERPASS_BUDGET_S, "overpass", []),
+        _with_budget(_safe_osm(lat, lon), OVERPASS_BUDGET_S, "openstreetmap", []),
         _with_budget(
             _safe_google(lat, lon, None),  # country_code not needed for base query
             GOOGLE_BUDGET_S,

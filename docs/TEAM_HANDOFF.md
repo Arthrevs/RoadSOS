@@ -85,10 +85,11 @@ checklist are in [TEST_PLAN.md](TEST_PLAN.md).
 
 ## 6. Known problems
 
-- **The live backend returns no nearby services** ("upstreams unavailable").
-  Its OpenStreetMap servers are failing or blocking it, and the Google Places
-  fallback is not giving results. The app's hospital list is empty because of
-  this, so it must be fixed before the video.
+- **Nearby services rely on free public map servers.** The backend asks three
+  (Overpass, Nominatim, Photon) so one failing does not empty the list, and
+  the app falls back to its built-in directory if all three do. A search can
+  take about 10 seconds. Most OpenStreetMap entries in India have no phone
+  number. Setting `GOOGLE_PLACES_API_KEY` on Render would add numbers.
 - Crashes below 40 km/h are not detected.
 - The SMS needs mobile signal and is not retried.
 - The hospital data file is empty until the calls are done.
@@ -103,7 +104,7 @@ Put a name against each.
 | Log trips every day you travel (vehicle, phone position, rain); export and keep the files | TEST_PLAN.md section 5 | |
 | Phone hospitals near our routes | [HOSPITAL_CALL_SCRIPT.md](HOSPITAL_CALL_SCRIPT.md) | |
 | Get a doctor to correct and sign the injury requirements | [DOCTOR_REVIEW.md](DOCTOR_REVIEW.md) | |
-| Fix the backend's nearby search | section 6 above | |
+| Add a Google Places key on Render (phone numbers) | section 6 above | |
 | Fill the `[FILL]` gaps and use as the repo README | [SUBMISSION_README.md](SUBMISSION_README.md) | |
 | Idea document (8 points), deck (10 slides), 2-minute video | section 1 above | |
 
