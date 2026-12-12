@@ -383,5 +383,11 @@
   "permissions.shared": "gedeeld.",
   "permissions.got_it": "Ik heb het",
   "tutorial.icon.offline": "Sla informatie over uw regio op, zodat deze zelfs offline beschikbaar is",
-  "sidebar.save_area": "Gebied opslaan voor offline"
+  "sidebar.save_area": "Gebied opslaan voor offline",
+  "dispatch.since_alert": "TIJD SINDS ALARM",
+  "card.can_treat": "Kan ernstig letsel behandelen",
+  "card.cannot_treat": "Kan ernstig letsel niet behandelen",
+  "card.capability_unknown": "Behandelcapaciteit niet bevestigd",
+  "card.checked_on": "gecontroleerd",
+  "crash.sms_auto_sent": "Sms automatisch verstuurd naar {{sent}} van {{total}} contacten"
 }

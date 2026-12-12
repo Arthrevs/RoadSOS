@@ -383,5 +383,11 @@
   "permissions.shared": "साझा गरियो।",
   "permissions.got_it": "बुझियो",
   "tutorial.icon.offline": "अफलाइन हुँदा पनि उपलब्ध हुन आफ्नो क्षेत्र बारे जानकारी बचत गर्नुहोस्",
-  "sidebar.save_area": "अफलाइनको लागि क्षेत्र बचत गर्नुहोस्"
+  "sidebar.save_area": "अफलाइनको लागि क्षेत्र बचत गर्नुहोस्",
+  "dispatch.since_alert": "चेतावनीपछिको समय",
+  "card.can_treat": "गम्भीर चोटको उपचार गर्न सक्छ",
+  "card.cannot_treat": "गम्भीर चोटको उपचार गर्न सक्दैन",
+  "card.capability_unknown": "उपचार क्षमता पुष्टि भएको छैन",
+  "card.checked_on": "जाँच गरिएको",
+  "crash.sms_auto_sent": "{{total}} मध्ये {{sent}} सम्पर्कलाई SMS आफैं पठाइयो"
 }

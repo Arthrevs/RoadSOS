@@ -383,5 +383,11 @@
   "permissions.shared": "pamoja.",
   "permissions.got_it": "Nimeipata",
   "tutorial.icon.offline": "Hifadhi maelezo kuhusu eneo lako ili yapatikane hata ukiwa nje ya mtandao",
-  "sidebar.save_area": "Hifadhi Eneo kwa Nje ya Mtandao"
+  "sidebar.save_area": "Hifadhi Eneo kwa Nje ya Mtandao",
+  "dispatch.since_alert": "MUDA TANGU TAHADHARI",
+  "card.can_treat": "Inaweza kutibu jeraha kubwa",
+  "card.cannot_treat": "Haiwezi kutibu jeraha kubwa",
+  "card.capability_unknown": "Uwezo wa matibabu haujathibitishwa",
+  "card.checked_on": "imekaguliwa",
+  "crash.sms_auto_sent": "SMS imetumwa kiotomatiki kwa {{sent}} kati ya {{total}} wawasiliani"
 }

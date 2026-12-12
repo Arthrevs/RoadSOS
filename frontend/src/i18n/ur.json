@@ -383,5 +383,11 @@
   "permissions.shared": "مشترکہ",
   "permissions.got_it": "سمجھ گیا",
   "tutorial.icon.offline": "آف لائن ہونے پر بھی دستیاب رہنے کے لیے اپنے علاقے کے بارے میں معلومات محفوظ کریں۔",
-  "sidebar.save_area": "آف لائن کے لیے علاقہ محفوظ کریں۔"
+  "sidebar.save_area": "آف لائن کے لیے علاقہ محفوظ کریں۔",
+  "dispatch.since_alert": "الرٹ کے بعد کا وقت",
+  "card.can_treat": "شدید چوٹ کا علاج کر سکتا ہے",
+  "card.cannot_treat": "شدید چوٹ کا علاج نہیں کر سکتا",
+  "card.capability_unknown": "علاج کی صلاحیت کی تصدیق نہیں",
+  "card.checked_on": "جانچا گیا",
+  "crash.sms_auto_sent": "{{total}} میں سے {{sent}} رابطوں کو SMS خود بخود بھیجا گیا"
 }

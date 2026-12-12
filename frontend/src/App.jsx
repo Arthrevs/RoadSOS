@@ -5,6 +5,7 @@ import { useLocation } from './hooks/useLocation';
 import { useNetwork } from './hooks/useNetwork';
 import { searchNearby } from './utils/overpass';
 import { triageContacts } from './utils/googlePlaces';
+import { annotateContacts, orderHospitalsByCapability } from './utils/hospitalCapability';
 import { saveSearchResult, loadSearchResult, loadNearestCached } from './utils/offlineDB';
 import { getEmergencyNumbers } from './utils/emergencyNumbers';
 import { hasMedicalId, getMedicalIdCompletion } from './utils/medicalId';
@@ -29,6 +30,7 @@ import { requestMotionPermission } from './hooks/useLocation';
 import { DEMO_MODE } from './utils/demoMode';
 import { startBackendWarmup, subscribeBackendStatus } from './utils/backendWarmup';
 import JudgeTip from './components/JudgeTip';
+import { NativeTripLogger } from './utils/nativeTripLogger';
 
 // ─── Demo location picker ─────────────────────────────────────────────────────
 const DEMO_LOCATIONS = [
@@ -57,11 +59,26 @@ function markOnboarded() {
 }
 
 // ─── App ──────────────────────────────────────────────────────────────────────
+// In the Android build a trip with real alerts runs its own crash alarm and
+// SMS from the background service; the page must not raise a second one.
+async function backgroundAlertsActive() {
+  if (!NativeTripLogger) return false;
+  try {
+    const s = await NativeTripLogger.status();
+    return !!(s.running && s.alerts);
+  } catch {
+    return false;
+  }
+}
+
 export default function App() {
   const { t } = useTranslation();
   const [langPickerOpen, setLangPickerOpen] = useState(() => !hasUserChosenLanguage());
   const [demoIdx, setDemoIdx] = useState(0);
   const [crashOpen, setCrashOpen] = useState(false);
+  const openCrashUnlessServiceWatching = useCallback(() => {
+    backgroundAlertsActive().then((active) => { if (!active) setCrashOpen(true); });
+  }, []);
   const [cat, setCat] = useState("All");
   const [routePlannerOpen, setRoutePlannerOpen] = useState(false);
   // Show Medical ID only AFTER the user picks a language on first launch.
@@ -81,7 +98,7 @@ export default function App() {
     location: gpsLocation,
     error: gpsError,
     loading: gpsLoading,
-  } = useLocation({ onCrashDetected: () => setCrashOpen(true) });
+  } = useLocation({ onCrashDetected: openCrashUnlessServiceWatching });
 
   const isOnline = useNetwork();
   const [mapTheme, setMapTheme] = useState('dark');
@@ -254,7 +271,10 @@ export default function App() {
     try {
       // triageContacts never throws — it falls back to client-side rules offline
       const result = await triageContacts(injured, blocking, searchData.contacts);
-      setSearchData(prev => ({ ...prev, contacts: result.contacts, reason: result.reason }));
+      // For an injured person, hospitals checked as able to treat serious
+      // injuries go first; distance alone is not enough.
+      const contacts = injured ? orderHospitalsByCapability(annotateContacts(result.contacts, activeLocation)) : result.contacts;
+      setSearchData(prev => ({ ...prev, contacts, reason: result.reason }));
       setTriaged(true);
       setTriageOffline(result._offline === true);
       if (injured || blocking) {
@@ -272,7 +292,12 @@ export default function App() {
   }, [searchData, activeLocation, countryCode]);
 
   const numbers = getEmergencyNumbers(countryCode);
-  const topContact = searchData?.contacts?.[0];
+  // Badges for checked hospitals, plus checked hospitals the search missed.
+  const shownContacts = useMemo(
+    () => (searchData?.contacts ? annotateContacts(searchData.contacts, activeLocation) : []),
+    [searchData?.contacts, activeLocation],
+  );
+  const topContact = shownContacts[0];
 
   const handleMotionPermissionOnce = useCallback(() => {
     requestMotionPermission();
@@ -332,7 +357,7 @@ export default function App() {
         location={activeLocation}
         landmark={searchData?.landmark}
         countryCode={countryCode}
-        contacts={searchData?.contacts || []}
+        contacts={shownContacts}
         cat={cat}
         topContact={topContact}
         isOnline={isOnline}
@@ -369,7 +394,7 @@ export default function App() {
         <span className="sec-title">{t('header.emergency_numbers')}</span>
         <span className="sec-note">{t('header.always_offline')}</span>
       </div>
-      <CountryEmergency numbers={numbers} contacts={searchData?.contacts} />
+      <CountryEmergency numbers={numbers} contacts={shownContacts} />
 
       {/* ── Nearby Services ── */}
       <div id="nearby-services" className="sec-head" style={{ paddingTop: 22 }}>
@@ -417,7 +442,7 @@ export default function App() {
       )}
 
       <ContactList
-        contacts={searchData?.contacts}
+        contacts={shownContacts}
         loading={searchLoading}
         error={searchError}
         cachedAt={cachedAt}
@@ -482,7 +507,7 @@ export default function App() {
         location={activeLocation}
         countryCode={countryCode}
         landmark={searchData?.landmark}
-        contacts={searchData?.contacts || []}
+        contacts={shownContacts}
         topContact={topContact}
         dispatchedAt={dispatchedAt}
         isCrash={dispatchContext.isCrash}

@@ -44,7 +44,7 @@ export function isWaCountry(code) {
   return WA_COUNTRIES.has((code || 'IN').toUpperCase());
 }
 
-function cleanPhone(raw) {
+export function cleanPhone(raw) {
   return (raw || '').replace(/[^\d+]/g, '');
 }
 
@@ -99,4 +99,20 @@ export function autoFireSos(location, landmark, countryCode) {
     window.location.href = links.groupSmsHref;
     return 'sms';
   }
+}
+
+/**
+ * Which way the crash SOS goes out.
+ *   native_sms → sent directly by the Android app, no tap needed
+ *   wa / sms   → opens WhatsApp or the SMS app, which needs a tap to send
+ * Demo mode never sends a real SMS on its own.
+ */
+export function chooseSosChannel({ nativeSmsReady, countryCode, demo }) {
+  if (nativeSmsReady && !demo) return 'native_sms';
+  return isWaCountry(countryCode) ? 'wa' : 'sms';
+}
+
+/** Phone numbers for direct sending, with empty entries removed. */
+export function sosNumbers(links) {
+  return (links?.contacts || []).map((c) => cleanPhone(c.phone)).filter(Boolean);
 }

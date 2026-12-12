@@ -383,5 +383,11 @@
   "permissions.shared": "ಹಂಚಿಕೊಂಡಿದ್ದಾರೆ.",
   "permissions.got_it": "ಅರ್ಥವಾಯಿತು",
   "tutorial.icon.offline": "ಆಫ್‌ಲೈನ್‌ನಲ್ಲಿಯೂ ಸಹ ಲಭ್ಯವಾಗುವಂತೆ ನಿಮ್ಮ ಪ್ರದೇಶದ ಮಾಹಿತಿಯನ್ನು ಉಳಿಸಿ",
-  "sidebar.save_area": "ಆಫ್‌ಲೈನ್‌ಗಾಗಿ ಪ್ರದೇಶವನ್ನು ಉಳಿಸಿ"
+  "sidebar.save_area": "ಆಫ್‌ಲೈನ್‌ಗಾಗಿ ಪ್ರದೇಶವನ್ನು ಉಳಿಸಿ",
+  "dispatch.since_alert": "ಎಚ್ಚರಿಕೆಯ ನಂತರದ ಸಮಯ",
+  "card.can_treat": "ಗಂಭೀರ ಗಾಯಕ್ಕೆ ಚಿಕಿತ್ಸೆ ನೀಡಬಲ್ಲದು",
+  "card.cannot_treat": "ಗಂಭೀರ ಗಾಯಕ್ಕೆ ಚಿಕಿತ್ಸೆ ನೀಡಲಾಗದು",
+  "card.capability_unknown": "ಚಿಕಿತ್ಸಾ ಸಾಮರ್ಥ್ಯ ದೃಢಪಟ್ಟಿಲ್ಲ",
+  "card.checked_on": "ಪರಿಶೀಲಿಸಲಾಗಿದೆ",
+  "crash.sms_auto_sent": "{{total}} ಸಂಪರ್ಕಗಳಲ್ಲಿ {{sent}} ಮಂದಿಗೆ SMS ತಾನಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ"
 }

@@ -383,5 +383,11 @@
   "permissions.shared": "ተጋርቷል።",
   "permissions.got_it": "ገባኝ",
   "tutorial.icon.offline": "ከመስመር ውጭ ቢሆንም እንኳ እንዲገኝ ስለ አካባቢዎ መረጃ ያስቀምጡ",
-  "sidebar.save_area": "ቦታን ከመስመር ውጭ ያስቀምጡ"
+  "sidebar.save_area": "ቦታን ከመስመር ውጭ ያስቀምጡ",
+  "dispatch.since_alert": "ከማንቂያው በኋላ ያለፈ ጊዜ",
+  "card.can_treat": "ከባድ ጉዳትን ማከም ይችላል",
+  "card.cannot_treat": "ከባድ ጉዳትን ማከም አይችልም",
+  "card.capability_unknown": "የሕክምና አቅም አልተረጋገጠም",
+  "card.checked_on": "ተረጋግጧል",
+  "crash.sms_auto_sent": "SMS ከ{{total}} እውቂያዎች ለ{{sent}} በራስ-ሰር ተልኳል"
 }

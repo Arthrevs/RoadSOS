@@ -5,7 +5,9 @@ import { speakText, buildDispatchText, cancelSpeech } from '../utils/speechUtils
 import { startAlarm, stopAlarm } from '../utils/alarmUtils';
 import { safeAutoDial, guardedTelDial } from '../utils/demoMode';
 import { encodePlusCode } from '../utils/plusCodes';
-import { isWaCountry, buildSosLinks } from '../utils/sosDispatch';
+import { buildSosLinks, chooseSosChannel, sosNumbers } from '../utils/sosDispatch';
+import { NativeSms, nativeSmsGranted } from '../utils/nativeSms';
+import { DEMO_MODE } from '../utils/demoMode';
 import { triggerSOSAlert } from '../utils/sosAlert';
 import '../dispatcher-card.css';
 
@@ -15,8 +17,8 @@ const CORRECT_PIN    = '0000';
 
 // Helper: derive a friendly emergency name for the crash overlay
 function topContactName(numbers) {
-  if (!numbers) return 'Apollo';
-  return numbers.ambulance ? 'Ambulance' : numbers.general ? 'Emergency' : 'Apollo';
+  if (!numbers) return 'Emergency';
+  return numbers.ambulance ? 'Ambulance' : 'Emergency';
 }
 
 const PHASE = {
@@ -40,7 +42,9 @@ export default function CrashAlert({ open, onConfirm, onCancel, numbers, locatio
   const scenePhotoRef           = useRef(null);
 
   const callNumber = numbers?.ambulance || numbers?.general || '112';
-  const preferWA   = isWaCountry(countryCode);
+  // Checked when the alert opens so dispatch can stay synchronous: an await
+  // before window.open would lose the user gesture in the browser.
+  const smsReadyRef = useRef(false);
 
   const plusCode = useMemo(() => {
     if (!location?.lat || !location?.lon) return '';
@@ -65,6 +69,10 @@ export default function CrashAlert({ open, onConfirm, onCancel, numbers, locatio
   };
 
   // ─── Open / close lifecycle ────────────────────────────────────────────
+  useEffect(() => {
+    if (open && NativeSms) nativeSmsGranted().then((ok) => { smsReadyRef.current = ok; });
+  }, [open]);
+
   useEffect(() => {
     if (!open) {
       clearInterval(intervalRef.current);
@@ -100,16 +108,29 @@ export default function CrashAlert({ open, onConfirm, onCancel, numbers, locatio
   //                 so the ambulance dial setTimeout still fires.
   // SMS countries → window.location.href (group SMS to all) — navigates briefly
   //                 to SMS app; dial fires when user returns.
+  function openSosApp(links, channel) {
+    if (channel === 'wa') {
+      window.open(links.perContact[0].waHref, '_blank');
+    } else {
+      window.location.href = links.groupSmsHref;
+    }
+    setSosSent({ channel, links });
+  }
+
   function dispatchSos() {
     const links = buildSosLinks(location, landmark);
     if (!links) return;
 
-    if (preferWA) {
-      window.open(links.perContact[0].waHref, '_blank');
-      setSosSent({ channel: 'wa', links });
+    const channel = chooseSosChannel({ nativeSmsReady: smsReadyRef.current, countryCode, demo: DEMO_MODE });
+    if (channel === 'native_sms') {
+      NativeSms.send({ numbers: sosNumbers(links), body: links.body })
+        .then((res) => {
+          if (res?.sent?.length) setSosSent({ channel, links, sentCount: res.sent.length });
+          else openSosApp(links, chooseSosChannel({ nativeSmsReady: false, countryCode }));
+        })
+        .catch(() => openSosApp(links, chooseSosChannel({ nativeSmsReady: false, countryCode })));
     } else {
-      window.location.href = links.groupSmsHref;
-      setSosSent({ channel: 'sms', links });
+      openSosApp(links, channel);
     }
     // Notify App to open DispatchScreen with scene photo (if captured)
     try {
@@ -169,8 +190,17 @@ export default function CrashAlert({ open, onConfirm, onCancel, numbers, locatio
 
   // ─── SOS follow-up block ──────────────────────────────────────────────
   const SosFollowUp = sosSent ? (() => {
-    const { channel, links } = sosSent;
+    const { channel, links, sentCount } = sosSent;
     const contact0 = links.perContact[0];
+    if (channel === 'native_sms') {
+      return (
+        <div className="crash-sos-sent">
+          <div className="crash-sos-sent__header">
+            {'📱 '}{t('crash.sms_auto_sent', { sent: sentCount, total: links.contacts?.length })}
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="crash-sos-sent">
         <div className="crash-sos-sent__header">
@@ -213,7 +243,9 @@ export default function CrashAlert({ open, onConfirm, onCancel, numbers, locatio
   // Final design: full-red gradient, big monospace countdown, raised "I'M OK — CANCEL" button
   if (phase === PHASE.CHOOSING) {
     const countText = String(seconds).padStart(2, '0');
-    const speedKmh = location?.speed && location.speed > 0 ? Math.round(location.speed * 3.6) : 78;
+    // Only quote a speed the phone actually measured.
+    // useLocation reports speed as speedKmh.
+    const speedKmh = location?.speedKmh > 0 ? Math.round(location.speedKmh) : null;
     const alertedCount = numbers ? 1 : 0;
 
     return (
@@ -231,7 +263,7 @@ export default function CrashAlert({ open, onConfirm, onCancel, numbers, locatio
           <div className="cf-count-label">{t('crash_choosing.seconds_until')}</div>
 
           <div className="cf-details">
-            {t('crash_choosing.deceleration', { speed: speedKmh })}<br />
+            {speedKmh != null && <>{t('crash_choosing.deceleration', { speed: speedKmh })}<br /></>}
             <strong style={{ fontWeight: 800 }}>
               {callNumber} · {topContactName(numbers)} · {alertedCount > 0 ? t('crash_choosing.emergency_contacts') : t('crash_choosing.no_contacts')}
             </strong>{' '}{t('crash_choosing.will_be_alerted')}

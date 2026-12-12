@@ -383,5 +383,11 @@
   "permissions.shared": "साझा किया गया.",
   "permissions.got_it": "समझ गया",
   "tutorial.icon.offline": "ऑफ़लाइन होने पर भी उपलब्ध रहने के लिए अपने क्षेत्र के बारे में जानकारी सहेजें",
-  "sidebar.save_area": "ऑफ़लाइन के लिए क्षेत्र सहेजें"
+  "sidebar.save_area": "ऑफ़लाइन के लिए क्षेत्र सहेजें",
+  "dispatch.since_alert": "अलर्ट के बाद का समय",
+  "card.can_treat": "गंभीर चोट का इलाज कर सकता है",
+  "card.cannot_treat": "गंभीर चोट का इलाज नहीं कर सकता",
+  "card.capability_unknown": "इलाज की क्षमता की पुष्टि नहीं",
+  "card.checked_on": "जाँचा गया",
+  "crash.sms_auto_sent": "{{total}} में से {{sent}} संपर्कों को SMS अपने आप भेजा गया"
 }

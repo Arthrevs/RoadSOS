@@ -383,5 +383,11 @@
   "permissions.shared": "مشترك.",
   "permissions.got_it": "فهمتها",
   "tutorial.icon.offline": "احفظ المعلومات حول منطقتك لتكون متاحة حتى في حالة عدم الاتصال بالإنترنت",
-  "sidebar.save_area": "حفظ المنطقة لغير متصل"
+  "sidebar.save_area": "حفظ المنطقة لغير متصل",
+  "dispatch.since_alert": "الوقت منذ التنبيه",
+  "card.can_treat": "يمكنه علاج الإصابات الخطيرة",
+  "card.cannot_treat": "لا يمكنه علاج الإصابات الخطيرة",
+  "card.capability_unknown": "القدرة على العلاج غير مؤكدة",
+  "card.checked_on": "تم التحقق",
+  "crash.sms_auto_sent": "أُرسلت رسالة SMS تلقائيًا إلى {{sent}} من {{total}} جهات اتصال"
 }

@@ -8,9 +8,15 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:apk-web": "vite build --mode apk",
+    "apk": "vite build --mode apk && cap sync android && cd android && .\\gradlew.bat assembleDebug"
   },
   "dependencies": {
+    "@capacitor/android": "^6.2.4",
+    "@capacitor/core": "^6.2.4",
+    "@capacitor/filesystem": "^6.0.4",
+    "@capacitor/share": "^6.0.4",
     "i18next": "^26.2.0",
     "leaflet": "^1.9.4",
     "lucide-react": "^1.16.0",
@@ -23,6 +29,7 @@
     "workbox-window": "^7.4.1"
   },
   "devDependencies": {
+    "@capacitor/cli": "^6.2.4",
     "@types/react": "^18.3.3",
     "@types/react-dom": "^18.3.0",
     "@vitalets/google-translate-api": "^9.2.1",

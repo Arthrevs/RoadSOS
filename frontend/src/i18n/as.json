@@ -383,5 +383,11 @@
   "permissions.shared": "শ্বেয়াৰ কৰা হৈছে।",
   "permissions.got_it": "এইটো পাইছো",
   "tutorial.icon.offline": "অফলাইন হ'লেও উপলব্ধ হ'বলৈ আপোনাৰ অঞ্চলৰ বিষয়ে তথ্য সংৰক্ষণ কৰক",
-  "sidebar.save_area": "অফলাইনৰ বাবে এৰিয়া সংৰক্ষণ কৰক"
+  "sidebar.save_area": "অফলাইনৰ বাবে এৰিয়া সংৰক্ষণ কৰক",
+  "dispatch.since_alert": "সতৰ্কবাণীৰ পিছৰ সময়",
+  "card.can_treat": "গুৰুতৰ আঘাতৰ চিকিৎসা কৰিব পাৰে",
+  "card.cannot_treat": "গুৰুতৰ আঘাতৰ চিকিৎসা কৰিব নোৱাৰে",
+  "card.capability_unknown": "চিকিৎসাৰ সামৰ্থ্য নিশ্চিত নহয়",
+  "card.checked_on": "পৰীক্ষা কৰা হৈছে",
+  "crash.sms_auto_sent": "{{total}} জনৰ ভিতৰত {{sent}} জনলৈ SMS নিজে নিজে পঠোৱা হ'ল"
 }

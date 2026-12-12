@@ -383,5 +383,11 @@
   "permissions.shared": "wspólny.",
   "permissions.got_it": "Rozumiem",
   "tutorial.icon.offline": "Zapisz informacje o swojej okolicy, aby były dostępne nawet w trybie offline",
-  "sidebar.save_area": "Zapisz obszar w trybie offline"
+  "sidebar.save_area": "Zapisz obszar w trybie offline",
+  "dispatch.since_alert": "CZAS OD ALARMU",
+  "card.can_treat": "Może leczyć poważne obrażenia",
+  "card.cannot_treat": "Nie może leczyć poważnych obrażeń",
+  "card.capability_unknown": "Możliwość leczenia niepotwierdzona",
+  "card.checked_on": "sprawdzono",
+  "crash.sms_auto_sent": "SMS wysłany automatycznie do {{sent}} z {{total}} kontaktów"
 }

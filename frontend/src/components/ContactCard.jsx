@@ -13,9 +13,31 @@ const CATEGORY_CONFIG = {
   showroom:  { Icon: Car,       dot: '#10B981' },
 };
 
+const CAPABILITY_STYLE = {
+  can_treat: { color: '#15803D', key: 'card.can_treat', text: 'Can treat serious injury' },
+  cannot_treat: { color: '#B91C1C', key: 'card.cannot_treat', text: 'Cannot treat serious injury' },
+  unknown: { color: '#64748B', key: 'card.capability_unknown', text: 'Treatment ability not confirmed' },
+};
+
+// Doctor-checked capability from data/hospital_capability.json, with the
+// date it was last confirmed so users can judge how fresh it is.
+function CapabilityBadge({ capability, t }) {
+  const style = CAPABILITY_STYLE[capability.status] || CAPABILITY_STYLE.unknown;
+  return (
+    <div className="cc-capability" style={{ color: style.color, fontSize: 12, fontWeight: 700, marginTop: 4 }}>
+      {t(style.key, style.text)}
+      {capability.verifiedOn && (
+        <span style={{ fontWeight: 400, opacity: 0.8 }}>
+          {' · '}{t('card.checked_on', 'checked')} {capability.verifiedOn}
+        </span>
+      )}
+    </div>
+  );
+}
+
 export default function ContactCard({ contact, isLast, variant }) {
   const { t } = useTranslation();
-  const { name, category, distance, phone, isOpen, aiReason, lat, lon } = contact;
+  const { name, category, distance, phone, isOpen, aiReason, lat, lon, capability } = contact;
 
   const phoneClean = phone ? phone.replace(/\s+/g, '') : null;
   const callHref   = phoneClean ? `tel:${phoneClean}` : null;
@@ -120,6 +142,7 @@ export default function ContactCard({ contact, isLast, variant }) {
           <div className="cc-tag-sep"></div>
           <span className="cc-tag-type">{t(`category.${cat === 'tyre' ? 'puncture' : cat}`, cat)}</span>
         </div>
+        {capability && <CapabilityBadge capability={capability} t={t} />}
       </div>
 
       {callHref ? (

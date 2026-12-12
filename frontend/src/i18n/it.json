@@ -383,5 +383,11 @@
   "permissions.shared": "condiviso.",
   "permissions.got_it": "Fatto",
   "tutorial.icon.offline": "Salva le informazioni sulla tua zona per essere disponibile anche offline",
-  "sidebar.save_area": "Salva area per offline"
+  "sidebar.save_area": "Salva area per offline",
+  "dispatch.since_alert": "TEMPO DALL'ALLARME",
+  "card.can_treat": "Può curare lesioni gravi",
+  "card.cannot_treat": "Non può curare lesioni gravi",
+  "card.capability_unknown": "Capacità di cura non confermata",
+  "card.checked_on": "verificato",
+  "crash.sms_auto_sent": "SMS inviato automaticamente a {{sent}} contatti su {{total}}"
 }

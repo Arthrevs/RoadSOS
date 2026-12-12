@@ -383,5 +383,11 @@
   "permissions.shared": "แบ่งปัน",
   "permissions.got_it": "เข้าใจแล้ว",
   "tutorial.icon.offline": "บันทึกข้อมูลเกี่ยวกับพื้นที่ของคุณเพื่อให้สามารถใช้งานได้แม้ในขณะออฟไลน์",
-  "sidebar.save_area": "บันทึกพื้นที่สำหรับออฟไลน์"
+  "sidebar.save_area": "บันทึกพื้นที่สำหรับออฟไลน์",
+  "dispatch.since_alert": "เวลานับจากการแจ้งเตือน",
+  "card.can_treat": "รักษาการบาดเจ็บสาหัสได้",
+  "card.cannot_treat": "รักษาการบาดเจ็บสาหัสไม่ได้",
+  "card.capability_unknown": "ยังไม่ยืนยันความสามารถในการรักษา",
+  "card.checked_on": "ตรวจสอบแล้ว",
+  "crash.sms_auto_sent": "ส่ง SMS อัตโนมัติถึง {{sent}} จาก {{total}} รายชื่อแล้ว"
 }

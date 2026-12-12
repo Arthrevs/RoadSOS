@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { User, Droplets, Phone, Check, ArrowRight, Shield, ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { getMedicalId, saveMedicalId, hasMedicalId } from '../utils/medicalId';
+import { NativeSms } from '../utils/nativeSms';
 
 const FONT = `-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif`;
 const MONO  = `'SF Mono', 'Fira Code', 'Consolas', monospace`;
@@ -410,6 +411,11 @@ export default function MedicalIdModal({ open, onClose, startInEdit = false, map
 
   const handleSave = () => {
     saveMedicalId(data);
+    // Ask for SMS access now, while the user is here, so a crash alert can
+    // send without any tap later.
+    if (NativeSms && [data?.primaryContactPhone, data?.secondaryContactPhone, data?.tertiaryContactPhone].some((p) => p?.trim())) {
+      NativeSms.requestAccess().catch(() => {});
+    }
     setSaved(true);
     setTimeout(() => {
       setSaved(false);

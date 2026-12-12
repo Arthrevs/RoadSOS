@@ -383,5 +383,11 @@
   "permissions.shared": "ibinahagi.",
   "permissions.got_it": "Nakuha ko",
   "tutorial.icon.offline": "I-save ang impormasyon tungkol sa iyong lugar upang maging available kahit offline",
-  "sidebar.save_area": "I-save ang Lugar para sa Offline"
+  "sidebar.save_area": "I-save ang Lugar para sa Offline",
+  "dispatch.since_alert": "ORAS MULA NG ALERTO",
+  "card.can_treat": "Kayang gamutin ang malubhang pinsala",
+  "card.cannot_treat": "Hindi kayang gamutin ang malubhang pinsala",
+  "card.capability_unknown": "Hindi pa kumpirmado ang kakayahang manggamot",
+  "card.checked_on": "nasuri",
+  "crash.sms_auto_sent": "Awtomatikong naipadala ang SMS sa {{sent}} sa {{total}} contact"
 }

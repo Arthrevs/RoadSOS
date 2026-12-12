@@ -383,5 +383,11 @@
   "permissions.shared": "共有されました。",
   "permissions.got_it": "わかった",
   "tutorial.icon.offline": "お住まいの地域に関する情報を保存すると、オフラインでも利用できるようになります",
-  "sidebar.save_area": "オフライン用に領域を保存"
+  "sidebar.save_area": "オフライン用に領域を保存",
+  "dispatch.since_alert": "警報からの経過時間",
+  "card.can_treat": "重傷の治療が可能",
+  "card.cannot_treat": "重傷の治療は不可",
+  "card.capability_unknown": "治療能力は未確認",
+  "card.checked_on": "確認日",
+  "crash.sms_auto_sent": "{{total}} 件中 {{sent}} 件の連絡先に SMS を自動送信しました"
 }

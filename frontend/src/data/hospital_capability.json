@@ -1,0 +1,22 @@
+{
+  "schema": "roadsos-capability/1",
+  "district": "",
+  "profiles_reviewed_by": "",
+  "profiles_note": "DRAFT until reviewed by a doctor. Each profile lists what a hospital must have, round the clock, to treat that injury.",
+  "profiles": {
+    "major": ["emergency_24x7", "ct_24x7", "general_surgeon_24x7", "blood_bank"],
+    "head": ["emergency_24x7", "ct_24x7", "neurosurgeon_on_call", "icu"],
+    "limb": ["emergency_24x7", "orthopaedic_24x7", "xray_24x7"]
+  },
+  "fields": {
+    "emergency_24x7": "Casualty open with a doctor present 24 hours",
+    "ct_24x7": "CT scan working and staffed 24 hours",
+    "general_surgeon_24x7": "General surgeon available 24 hours",
+    "neurosurgeon_on_call": "Neurosurgeon reachable on call",
+    "orthopaedic_24x7": "Orthopaedic surgeon available 24 hours",
+    "xray_24x7": "X-ray available 24 hours",
+    "icu": "ICU beds",
+    "blood_bank": "Blood bank or blood storage on site"
+  },
+  "hospitals": []
+}

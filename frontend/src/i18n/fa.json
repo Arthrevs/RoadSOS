@@ -383,5 +383,11 @@
   "permissions.shared": "به اشتراک گذاشته شده است.",
   "permissions.got_it": "متوجه شدم",
   "tutorial.icon.offline": "اطلاعات مربوط به منطقه خود را ذخیره کنید تا حتی در حالت آفلاین در دسترس باشد",
-  "sidebar.save_area": "ذخیره منطقه برای آفلاین"
+  "sidebar.save_area": "ذخیره منطقه برای آفلاین",
+  "dispatch.since_alert": "زمان سپری‌شده از هشدار",
+  "card.can_treat": "می‌تواند آسیب جدی را درمان کند",
+  "card.cannot_treat": "نمی‌تواند آسیب جدی را درمان کند",
+  "card.capability_unknown": "توان درمان تأیید نشده است",
+  "card.checked_on": "بررسی‌شده",
+  "crash.sms_auto_sent": "پیامک به‌طور خودکار برای {{sent}} از {{total}} مخاطب ارسال شد"
 }

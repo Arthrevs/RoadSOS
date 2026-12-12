@@ -383,5 +383,11 @@
   "permissions.shared": "shared.",
   "permissions.got_it": "Got it",
   "tutorial.icon.offline": "Save information about your area to be available even when offline",
-  "sidebar.save_area": "Save Area for Offline"
+  "sidebar.save_area": "Save Area for Offline",
+  "dispatch.since_alert": "চেকশিন্নবগী মতুং থোকপা মতম",
+  "card.can_treat": "অকনবা অনা লায়েংবা ঙম্মি",
+  "card.cannot_treat": "অকনবা অনা লায়েংবা ঙম্মদে",
+  "card.capability_unknown": "লায়েংবগী ঙমখৈ চেংশিনখিদ্রে",
+  "card.checked_on": "য়েংশিনখ্রে",
+  "crash.sms_auto_sent": "{{total}} গী মনুংদা {{sent}}দা SMS মথন্তা থাখ্রে"
 }

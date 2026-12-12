@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">RoadSOS Field Test</string>
+    <string name="title_activity_main">RoadSOS Field Test</string>
+    <string name="package_name">in.roadsos.fieldtest</string>
+    <string name="custom_url_scheme">in.roadsos.fieldtest</string>
+</resources>

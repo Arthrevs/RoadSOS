@@ -383,5 +383,11 @@
   "permissions.shared": "đã chia sẻ.",
   "permissions.got_it": "Hiểu rồi",
   "tutorial.icon.offline": "Lưu thông tin về khu vực của bạn để có thể sử dụng ngay cả khi ngoại tuyến",
-  "sidebar.save_area": "Lưu khu vực ngoại tuyến"
+  "sidebar.save_area": "Lưu khu vực ngoại tuyến",
+  "dispatch.since_alert": "THỜI GIAN TỪ KHI CẢNH BÁO",
+  "card.can_treat": "Có thể điều trị chấn thương nặng",
+  "card.cannot_treat": "Không thể điều trị chấn thương nặng",
+  "card.capability_unknown": "Chưa xác nhận khả năng điều trị",
+  "card.checked_on": "đã kiểm tra",
+  "crash.sms_auto_sent": "SMS đã tự động gửi tới {{sent}}/{{total}} liên hệ"
 }
