@@ -1,0 +1,8 @@
+{
+  "appId": "in.roadsos.fieldtest",
+  "appName": "RoadSOS Field Test",
+  "webDir": "dist",
+  "android": {
+    "allowMixedContent": false
+  }
+}
