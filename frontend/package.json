@@ -10,7 +10,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "build:apk-web": "vite build --mode apk",
-    "apk": "vite build --mode apk && cap sync android && cd android && gradlew.bat assembleDebug"
+    "apk": "vite build --mode apk && cap sync android && cd android && .\\gradlew.bat assembleDebug"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.4",
