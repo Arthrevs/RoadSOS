@@ -32,11 +32,13 @@ from services.phone_utils import is_dialable, normalize_phone, phones_match
 
 logger = logging.getLogger(__name__)
 
+# overpass.openstreetmap.fr was removed: it now serves white-listed clients only.
 OVERPASS_MIRRORS = [
     "https://overpass.kumi.systems/api/interpreter",  # community mirror — often fastest
     "https://overpass-api.de/api/interpreter",
-    "https://overpass.openstreetmap.fr/api/interpreter",
 ]
+# Public OpenStreetMap services ask clients to identify themselves.
+USER_AGENT = "RoadSOS/1.2 (+https://github.com/Arthrevs/RoadSOS)"
 # Per-mirror timeout. Mirrors are RACED concurrently (see _fetch_racing) so a
 # single radius query takes ~ the fastest healthy mirror, not the sum of
 # sequential failovers. The old 4 s was far too short for the ~30-subquery
@@ -221,7 +223,9 @@ async def _fetch_racing(query: str) -> dict:
     """
 
     async def _one(endpoint: str) -> dict:
-        async with httpx.AsyncClient(timeout=OVERPASS_TIMEOUT) as client:
+        async with httpx.AsyncClient(
+            timeout=OVERPASS_TIMEOUT, headers={"User-Agent": USER_AGENT}
+        ) as client:
             resp = await client.post(endpoint, data={"data": query})
             resp.raise_for_status()
             return resp.json()

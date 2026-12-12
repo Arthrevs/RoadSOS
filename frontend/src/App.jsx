@@ -4,6 +4,7 @@ import { WifiOff } from 'lucide-react';
 import { useLocation } from './hooks/useLocation';
 import { useNetwork } from './hooks/useNetwork';
 import { searchNearby } from './utils/overpass';
+import { hasContacts, withServerPlace } from './utils/searchFallback';
 import { triageContacts } from './utils/googlePlaces';
 import { annotateContacts, orderHospitalsByCapability } from './utils/hospitalCapability';
 import { saveSearchResult, loadSearchResult, loadNearestCached } from './utils/offlineDB';
@@ -202,9 +203,14 @@ export default function App() {
     const hardTimeout = setTimeout(() => controller.abort(), 25_000);
 
     (async () => {
+      let emptyReply = null;
       try {
         const data = await searchNearby(searchLat, searchLon, controller.signal);
         if (cancelled) return;
+        if (!hasContacts(data)) {
+          emptyReply = data;
+          throw new Error('Search returned no services');
+        }
         setSearchData(data);
         saveSearchResult(searchLat, searchLon, data);
       } catch (err) {
@@ -213,7 +219,7 @@ export default function App() {
         const cached =
           loadSearchResult(searchLat, searchLon) ||
           loadNearestCached(searchLat, searchLon, 5);
-        if (cached) {
+        if (hasContacts(cached)) {
           setSearchData(cached);
           setCachedAt(cached.cachedAt);
           if (cached._nearestKm) {
@@ -223,11 +229,13 @@ export default function App() {
           const bundled = buildBundledSearchResult(searchLat, searchLon, { maxKm: 80, limit: 8 });
           if (bundled) {
             console.info('[RoadSOS] Live + cache miss — serving bundled directory');
-            setSearchData({ ...bundled, _bundled: true });
+            setSearchData({ ...withServerPlace(bundled, emptyReply), _bundled: true });
             setSearchError(
-              isOnline
-                ? 'Network issue — showing pre-loaded directory.'
-                : 'You are offline — showing pre-loaded directory.'
+              !isOnline
+                ? 'You are offline — showing pre-loaded directory.'
+                : emptyReply
+                  ? 'Live search found nothing — showing pre-loaded directory.'
+                  : 'Network issue — showing pre-loaded directory.'
             );
           } else {
             // The bundled directory returns a result whenever the bundle is
@@ -239,8 +247,8 @@ export default function App() {
             console.warn('[RoadSOS] Backend + cache + bundle all unavailable:', err.message);
             setSearchData({
               contacts: [],
-              landmark: null,
-              country_code: activeLocation?.country_code || null,
+              landmark: emptyReply?.landmark || null,
+              country_code: emptyReply?.country_code || activeLocation?.country_code || null,
               source: 'none',
               count: 0,
               _fallback: true,

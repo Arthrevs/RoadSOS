@@ -18,7 +18,7 @@ from services.gemini_quota import gemini_quota
 
 health_router = APIRouter()
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 _START_TIME = time.monotonic()
 _START_TIMESTAMP = datetime.now(UTC).isoformat()
 _REQUEST_COUNT = {"value": 0}

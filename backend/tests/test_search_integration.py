@@ -59,6 +59,7 @@ def patched_upstreams(
     google_contacts=None,
     geo=None,
     overpass_raises=False,
+    photon_contacts=None,
     google_raises=False,
     geo_raises=False,
 ):
@@ -89,6 +90,8 @@ def patched_upstreams(
 
     with (
         patch.object(search_service, "build_and_fetch_query", overpass_mock),
+        patch.object(search_service, "fetch_photon", AsyncMock(return_value=photon_contacts or [])),
+        patch.object(search_service, "fetch_nominatim", AsyncMock(return_value=[])),
         patch.object(search_service, "search_nearby_places", google_mock),
         patch.object(search_service, "reverse_geocode", geo_mock),
         patch.object(search_service, "enrich_missing_phones", enrich_mock),
