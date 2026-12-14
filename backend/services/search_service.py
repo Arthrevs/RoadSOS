@@ -31,6 +31,8 @@ from fastapi import APIRouter, Depends, Query, Request
 from services.geocoder import reverse_geocode
 from services.googleplaces_service import enrich_missing_phones, search_nearby_places
 from services.health_service import record_search
+from services.olamaps_service import ola_maps_configured
+from services.olamaps_service import search_nearby as search_nearby_ola
 from services.overpass_service import build_and_fetch_query
 from services.phone_utils import phones_match
 from services.rate_limiter import get_client_ip, search_limiter
@@ -46,6 +48,10 @@ def deduplicate(contacts: list[dict]) -> list[dict]:
     Order matters: phone match wins over name match because OSM and
     Google often disagree on transliteration ("GS Custom" vs "gs sustom")
     but the phone number is canonical.
+
+    When the same facility arrives twice with different numbers, Google's
+    number wins. OSM and Ola discover places; Google is the source we trust for
+    the digits, because a wrong number in a crash is worse than none.
     """
     out: list[dict] = []
     seen_names: set[str] = set()
@@ -56,14 +62,44 @@ def deduplicate(contacts: list[dict]) -> list[dict]:
         name_key = name.lower().strip()
         if not name_key:
             continue
-        if name_key in seen_names and not name_key.startswith("unnamed "):
+
+        duplicate_of = _find_duplicate(out, name_key, c.get("phone"))
+        if duplicate_of is not None:
+            out[duplicate_of] = _prefer_better_number(out[duplicate_of], c)
             continue
-        if any(phones_match(c.get("phone"), existing.get("phone")) for existing in out):
-            continue
+
         if not name_key.startswith("unnamed "):
             seen_names.add(name_key)
         out.append(c)
     return out
+
+
+def _find_duplicate(out: list[dict], name_key: str, phone) -> int | None:
+    for index, existing in enumerate(out):
+        existing_key = (existing.get("name") or "").lower().strip()
+        same_name = existing_key == name_key and not name_key.startswith("unnamed ")
+        if same_name or phones_match(phone, existing.get("phone")):
+            return index
+    return None
+
+
+def _prefer_better_number(kept: dict, incoming: dict) -> dict:
+    """Merge a duplicate's phone into the kept contact, Google first."""
+    kept_phone = kept.get("phone")
+    incoming_phone = incoming.get("phone")
+    if not incoming_phone:
+        return kept
+    if not kept_phone:
+        merged = dict(kept)
+        merged["phone"] = incoming_phone
+        merged["phoneSource"] = incoming.get("source")
+        return merged
+    if incoming.get("source") == "Google Places" and kept.get("source") != "Google Places":
+        merged = dict(kept)
+        merged["phone"] = incoming_phone
+        merged["phoneSource"] = "Google Places"
+        return merged
+    return kept
 
 
 # ── Per-phase time budgets ──────────────────────────────────────────────────
@@ -78,7 +114,11 @@ OVERPASS_BUDGET_S = (
     # the frontend waits 25 s, so this leaves headroom for geocode + enrichment.
 )
 GOOGLE_BUDGET_S = 12.0
-ENRICH_BUDGET_S = 5.0  # capped at 6 lookups, typically finish in <2 s
+ENRICH_BUDGET_S = 5.0  # capped at 3 lookups, typically finish in <2 s
+# Ola is free at this volume (100k calls per API per month) and only runs in
+# India when OSM is thin, so it gets a short leash: a slow Ola must never delay
+# a crash search.
+OLA_BUDGET_S = 5.0
 
 
 async def _with_budget(coro, budget_s: float, label: str, fallback):
@@ -128,6 +168,15 @@ async def _safe_google(lat: float, lon: float, region: str | None) -> list[dict]
         return await search_nearby_places(lat, lon, region=region)
     except Exception as exc:
         logger.warning("Google Places query failed: %s", exc)
+        return []
+
+
+async def _safe_ola(lat: float, lon: float) -> list[dict]:
+    """Ola Maps discovery top-up. Never raises."""
+    try:
+        return await search_nearby_ola(lat, lon)
+    except Exception as exc:
+        logger.warning("Ola Maps query failed: %s", exc)
         return []
 
 
@@ -181,15 +230,33 @@ async def search_facilities(
         ),
     )
 
+    # ─── Phase 1b: India discovery top-up (Ola) ─────────────────────────
+    # Ola never supplies phone numbers, so it can only add places. It runs for
+    # India only, and only when OSM is thin: abroad, Google covers the gap.
+    ola_contacts: list[dict] = []
+    if geo.get("country_code") == "IN" and ola_maps_configured() and len(osm_contacts or []) < 8:
+        ola_contacts = await _with_budget(
+            _safe_ola(lat, lon),
+            OLA_BUDGET_S,
+            "ola-maps",
+            [],
+        )
+
     # ─── Phase 2: merge, dedupe, sort ────────────────────────────────────
-    merged = deduplicate((osm_contacts or []) + (google_contacts or []))
+    # OSM leads because its distances are computed from real coordinates;
+    # deduplicate() still lets a Google number beat an OSM or Ola number for
+    # the same facility.
+    merged = deduplicate((osm_contacts or []) + (google_contacts or []) + (ola_contacts or []))
     with contextlib.suppress(Exception):  # malformed contact shouldn't break the response
         merged.sort(key=lambda x: x.get("distance", float("inf")))
 
     # ─── Phase 3: phone enrichment for top closest phoneless contacts ────
     # Budget-capped: partial enrichment is better than blowing the timeout.
+    # Google Place Details is the only paid call in the whole pipeline, so the
+    # cap stays at 3: enough for the nearest hospitals, ~2x more free searches
+    # per month than 6 lookups would allow.
     merged = await _with_budget(
-        enrich_missing_phones(merged, region=geo.get("country_code"), max_lookups=6),
+        enrich_missing_phones(merged, region=geo.get("country_code"), max_lookups=3),
         ENRICH_BUDGET_S,
         "phone-enrichment",
         merged,  # if enrichment times out, return unenriched contacts
@@ -201,6 +268,8 @@ async def search_facilities(
         sources.append("OpenStreetMap")
     if google_contacts:
         sources.append("Google Places")
+    if ola_contacts:
+        sources.append("Ola Maps")
     if not sources:
         sources.append("none (upstreams unavailable)")
     source = " + ".join(sources)

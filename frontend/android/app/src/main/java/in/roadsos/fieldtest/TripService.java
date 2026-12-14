@@ -1,13 +1,16 @@
 package in.roadsos.fieldtest;
 
 import android.annotation.SuppressLint;
+import android.app.Activity;
 import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
 import android.hardware.Sensor;
 import android.hardware.SensorEvent;
@@ -26,6 +29,7 @@ import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
 import android.os.PowerManager;
+import android.os.SystemClock;
 import android.telephony.SmsManager;
 
 import androidx.core.app.NotificationCompat;
@@ -55,6 +59,13 @@ public class TripService extends Service implements SensorEventListener, Locatio
     static final String ACTION_CANCEL_ALERT = "in.roadsos.fieldtest.CANCEL_ALERT";
     // Time to pull the phone out and cancel before contacts are texted.
     static final long ALERT_COUNTDOWN_MS = 30_000;
+    // A fix older than this describes where the phone was, not where it is.
+    static final long MAX_FIX_AGE_MS = 2_000;
+    // Worse than this and the fix cannot decide whether someone crashed.
+    static final float MAX_RULE_ACCURACY_M = 50f;
+    // SMS result actions, so "sent" means the network accepted it.
+    static final String ACTION_SMS_SENT = "in.roadsos.fieldtest.SMS_SENT";
+    static final String ACTION_SMS_DELIVERED = "in.roadsos.fieldtest.SMS_DELIVERED";
     // Roughly 14 hours of samples; beyond that the oldest unsent data is dropped
     // rather than letting the app run out of memory.
     static final int MAX_BUFFERED_FLOATS = 4 * 60 * 3600 * 14;
@@ -83,6 +94,15 @@ public class TripService extends Service implements SensorEventListener, Locatio
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable pendingSend = null;
     private JSONObject lastAlert = null;
+    // Monotonic stamp of the last fix the rule saw, so duplicates and
+    // out-of-order fixes cannot rewind the 2.5 s window.
+    private Long lastRuleMt = null;
+
+    // SMS outcome tracking: one callback per contact for sent and delivered.
+    private int smsTotal = 0;
+    private int smsSentOk = 0;
+    private int smsFailed = 0;
+    private int smsDelivered = 0;
 
     static TripService get() {
         return instance;
@@ -92,6 +112,56 @@ public class TripService extends Service implements SensorEventListener, Locatio
     public void onCreate() {
         super.onCreate();
         instance = this;
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(ACTION_SMS_SENT);
+        filter.addAction(ACTION_SMS_DELIVERED);
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(smsReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
+            } else {
+                registerReceiver(smsReceiver, filter);
+            }
+        } catch (Exception ignored) {
+            // Without callbacks we still send, but we never claim success.
+        }
+    }
+
+    /**
+     * Turns Android's per-message callbacks into an honest alert state. Until
+     * the network answers, the state is "queued" and the UI says so.
+     */
+    private final BroadcastReceiver smsReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            String action = intent == null ? null : intent.getAction();
+            boolean ok = getResultCode() == Activity.RESULT_OK;
+            if (ACTION_SMS_SENT.equals(action)) {
+                if (ok) smsSentOk++;
+                else smsFailed++;
+                reportSmsProgress();
+            } else if (ACTION_SMS_DELIVERED.equals(action)) {
+                if (ok) smsDelivered++;
+                reportSmsProgress();
+            }
+        }
+    };
+
+    private void reportSmsProgress() {
+        if (smsSentOk + smsFailed < smsTotal) {
+            setAlertState("queued", smsSentOk);
+            return;
+        }
+        if (smsSentOk == 0) {
+            setAlertState("failed", 0);
+            updateAlertNotification("Could not send emergency SMS", "Call 112 now if you need help.");
+            return;
+        }
+        setAlertState(smsDelivered > 0 ? "delivered" : "sent", smsSentOk);
+        updateAlertNotification(
+            smsDelivered > 0 ? "Emergency SMS delivered" : "Emergency SMS accepted by the network",
+            smsFailed > 0
+                ? smsFailed + " message part(s) did not go through. Check the phone."
+                : "Your contacts are being reached.");
     }
 
     @Override
@@ -163,6 +233,9 @@ public class TripService extends Service implements SensorEventListener, Locatio
     @Override
     public void onSensorChanged(SensorEvent event) {
         long now = System.currentTimeMillis();
+        // The rule compares against GPS arrival times, so both sides must use
+        // the same monotonic clock. Wall clock is kept only for the log.
+        long mono = SystemClock.elapsedRealtime();
         synchronized (lock) {
             if (accelLen + 4 > accel.length) {
                 if (accel.length >= MAX_BUFFERED_FLOATS) {
@@ -183,8 +256,9 @@ public class TripService extends Service implements SensorEventListener, Locatio
             accel[accelLen++] = event.values[2];
             samples++;
         }
-        CrashRule.Hit hit = rule.onAccel(CrashRule.gForce(event.values[0], event.values[1], event.values[2]), now);
-        if (hit != null) onCrash(hit);
+        CrashRule.Hit hit = rule.onAccel(CrashRule.gForce(event.values[0], event.values[1], event.values[2]), mono);
+        // A Hit can also be a hard-braking candidate, which must never alert.
+        if (hit != null && hit.alert) onCrash(hit);
     }
 
     @Override
@@ -192,9 +266,13 @@ public class TripService extends Service implements SensorEventListener, Locatio
 
     @Override
     public void onLocationChanged(Location location) {
+        if (location == null) return;
+        // Monotonic stamp: immune to the wall clock being corrected mid-trip.
+        long mono = location.getElapsedRealtimeNanos() / 1_000_000L;
         try {
             JSONObject fix = new JSONObject();
             fix.put("t", location.getTime());
+            fix.put("mt", mono);
             fix.put("rx", System.currentTimeMillis());
             fix.put("lat", location.getLatitude());
             fix.put("lon", location.getLongitude());
@@ -207,10 +285,17 @@ public class TripService extends Service implements SensorEventListener, Locatio
         } catch (Exception ignored) {
             // A malformed fix is skipped rather than stopping the trip.
         }
-        if (location.hasSpeed()) {
-            CrashRule.Hit hit = rule.onGps(location.getSpeed() * 3.6, location.getTime(), System.currentTimeMillis());
-            if (hit != null) onCrash(hit);
-        }
+
+        // The rule only sees fixes good enough to describe motion.
+        if (!location.hasSpeed()) return;
+        if (location.hasAccuracy() && location.getAccuracy() > MAX_RULE_ACCURACY_M) return;
+        long age = SystemClock.elapsedRealtime() - mono;
+        if (age > MAX_FIX_AGE_MS) return; // stale or cached fix
+        if (lastRuleMt != null && mono <= lastRuleMt) return; // duplicate / out of order
+        lastRuleMt = mono;
+
+        CrashRule.Hit hit = rule.onGps(location.getSpeed() * 3.6, mono, SystemClock.elapsedRealtime());
+        if (hit != null && hit.alert) onCrash(hit);
     }
 
     @Override
@@ -310,27 +395,63 @@ public class TripService extends Service implements SensorEventListener, Locatio
                 acc = lastFix.hasAccuracy() ? lastFix.getAccuracy() : null;
             }
         }
-        int sent = 0;
         boolean allowed = ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) == PackageManager.PERMISSION_GRANTED;
-        if (allowed && alertNumbers.length > 0) {
-            String body = CrashAlertMessage.build(riderName, lat, lon, acc, System.currentTimeMillis());
-            SmsManager sms = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                ? getSystemService(SmsManager.class)
-                : SmsManager.getDefault();
-            ArrayList<String> parts = sms.divideMessage(body);
-            for (String number : alertNumbers) {
-                try {
-                    sms.sendMultipartTextMessage(number, null, parts, null, null);
-                    sent++;
-                } catch (Exception ignored) {
-                    // Try the remaining contacts.
-                }
+        if (!allowed || alertNumbers.length == 0) {
+            setAlertState("failed", 0);
+            updateAlertNotification("Could not send emergency SMS", "Call 112 now if you need help.");
+            return;
+        }
+
+        String body = CrashAlertMessage.build(riderName, lat, lon, acc, System.currentTimeMillis());
+        SmsManager sms = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+            ? getSystemService(SmsManager.class)
+            : SmsManager.getDefault();
+        if (sms == null) {
+            setAlertState("failed", 0);
+            updateAlertNotification("Could not send emergency SMS", "Call 112 now if you need help.");
+            return;
+        }
+
+        ArrayList<String> parts = sms.divideMessage(body);
+        // One callback per message part per contact.
+        smsTotal = alertNumbers.length * parts.size();
+        smsSentOk = 0;
+        smsFailed = 0;
+        smsDelivered = 0;
+        setAlertState("queued", 0);
+
+        int code = 100;
+        for (String number : alertNumbers) {
+            ArrayList<PendingIntent> sentIntents = new ArrayList<>();
+            ArrayList<PendingIntent> deliveryIntents = new ArrayList<>();
+            for (int i = 0; i < parts.size(); i++) {
+                sentIntents.add(smsPending(ACTION_SMS_SENT, code++, number));
+                deliveryIntents.add(smsPending(ACTION_SMS_DELIVERED, code++, number));
+            }
+            try {
+                sms.sendMultipartTextMessage(number, null, parts, sentIntents, deliveryIntents);
+            } catch (Exception e) {
+                smsFailed += parts.size();
             }
         }
-        setAlertState(sent > 0 ? "sent" : "failed", sent);
-        updateAlertNotification(
-            sent > 0 ? "Emergency SMS sent" : "Could not send emergency SMS",
-            sent > 0 ? "Sent to " + sent + " of " + alertNumbers.length + " contacts with your location." : "Call 112 now if you need help.");
+
+        // Never claim success here: the receiver decides "sent" or "delivered".
+        if (smsFailed >= smsTotal) {
+            setAlertState("failed", 0);
+            updateAlertNotification("Could not send emergency SMS", "Call 112 now if you need help.");
+        } else {
+            updateAlertNotification(
+                "Emergency SMS queued",
+                "Sending to " + alertNumbers.length + " contact(s). This screen updates when the network confirms.");
+        }
+    }
+
+    private PendingIntent smsPending(String action, int code, String number) {
+        Intent intent = new Intent(action).setPackage(getPackageName());
+        intent.putExtra("number", number);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
+        return PendingIntent.getBroadcast(this, code, intent, flags);
     }
 
     private void setAlertState(String state, int sent) {
@@ -377,6 +498,11 @@ public class TripService extends Service implements SensorEventListener, Locatio
         if (sensorManager != null) sensorManager.unregisterListener(this);
         if (locationManager != null) locationManager.removeUpdates(this);
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        try {
+            unregisterReceiver(smsReceiver);
+        } catch (Exception ignored) {
+            // Not registered; nothing to undo.
+        }
         instance = null;
         super.onDestroy();
     }

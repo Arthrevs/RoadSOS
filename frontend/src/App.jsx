@@ -10,7 +10,7 @@ import { saveSearchResult, loadSearchResult, loadNearestCached } from './utils/o
 import { getEmergencyNumbers } from './utils/emergencyNumbers';
 import { hasMedicalId, getMedicalIdCompletion } from './utils/medicalId';
 import { autoFireSos } from './utils/sosDispatch';
-import { buildBundledSearchResult } from './utils/bundledFacilities';
+import { buildBundledSearchResult, mergeBundledPhones } from './utils/bundledFacilities';
 
 import CountryEmergency from './components/CountryEmergency';
 import ContactList from './components/ContactList';
@@ -205,8 +205,13 @@ export default function App() {
       try {
         const data = await searchNearby(searchLat, searchLon, controller.signal);
         if (cancelled) return;
-        setSearchData(data);
-        saveSearchResult(searchLat, searchLon, data);
+        // A 200 with no contacts is not a result. Treat it as a failure so the
+        // cache and bundled directory get a chance; otherwise the user sees an
+        // empty list and has nothing to call.
+        if (!data?.contacts?.length) throw new Error('upstream returned no contacts');
+        const merged = { ...data, contacts: mergeBundledPhones(data.contacts) };
+        setSearchData(merged);
+        saveSearchResult(searchLat, searchLon, merged);
       } catch (err) {
         if (cancelled) return;
 
@@ -214,7 +219,7 @@ export default function App() {
           loadSearchResult(searchLat, searchLon) ||
           loadNearestCached(searchLat, searchLon, 5);
         if (cached) {
-          setSearchData(cached);
+          setSearchData({ ...cached, contacts: mergeBundledPhones(cached.contacts || []) });
           setCachedAt(cached.cachedAt);
           if (cached._nearestKm) {
             setSearchError(`Offline — showing cached results from ~${cached._nearestKm} km away.`);

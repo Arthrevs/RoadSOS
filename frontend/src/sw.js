@@ -58,8 +58,8 @@ registerRoute(
 // inspect Content-Length for the size budget.
 registerRoute(
   ({ url }) =>
-    url.hostname.endsWith('basemaps.cartocdn.com') &&
-    (url.pathname.includes('dark_all') || url.pathname.includes('light_all')),
+    url.hostname.endsWith('arcgisonline.com') &&
+    url.pathname.includes('/Canvas/World_'),
   new CacheFirst({
     cacheName: 'roadsos-map-tiles',
     plugins: [

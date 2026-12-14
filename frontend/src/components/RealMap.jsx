@@ -549,10 +549,17 @@ const RealMap = React.forwardRef(function RealMap(
       >
         <TileLayer
           key={mapTheme} // Force re-render of TileLayer when theme changes
-          url={`https://{s}.basemaps.cartocdn.com/${mapTheme === 'light' ? 'light_all' : 'dark_all'}/{z}/{x}/{y}{r}.png`}
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OSM</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-          subdomains="abcd"
-          maxZoom={20}
+          // CARTO now serves a 2.5 KB "API KEY REQUIRED" placeholder unless a
+          // key is bought, so the basemap is Esri's keyless grey canvas. It is
+          // dark, matches the UI, and still allows the offline tile cache.
+          url={
+            mapTheme === 'light'
+              ? 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}'
+              : 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}'
+          }
+          attribution='Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'
+          maxNativeZoom={16}
+          maxZoom={19}
           eventHandlers={{ load: () => setTilesLoaded(true) }}
         />
 

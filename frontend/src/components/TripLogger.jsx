@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTripRecorder } from '../hooks/useTripRecorder';
 import { deleteTrip, exportTrip, listTrips } from '../utils/tripStore';
-import { summarizeTrips } from '../utils/tripMath';
+import { summarizeTrips, MIN_KM_FOR_RATE } from '../utils/tripMath';
 import { saveExport } from '../utils/tripExport';
 import { NativeTripLogger } from '../utils/nativeTripLogger';
 import { NativeSms } from '../utils/nativeSms';
@@ -140,35 +140,58 @@ function SetupForm({ onStart, error }) {
   );
 }
 
-function LiveView({ trip, live, screenAwake, onMark, onStop }) {
+function LiveView({ trip, live, screenAwake, serviceAlerts, onMark, onStop }) {
   const [confirmStop, setConfirmStop] = useState(false);
+  const triggers = live?.triggers || [];
+  const alerts = triggers.filter((h) => h.kind !== 'candidate');
+  const candidates = triggers.length - alerts.length;
+  // The saved trip says what the user asked for; the service says what is
+  // actually running. They must not disagree.
+  const mismatch = serviceAlerts != null && !!trip?.realAlerts !== serviceAlerts;
   return (
     <div className="tl-card tl-live">
       <div className="tl-status">
         <span className="tl-dot" />{' '}
         {trip?.realAlerts
-          ? 'Logging · REAL ALERTS ON: a sudden stop texts your contacts unless cancelled'
+          ? 'Logging · REAL ALERTS ON: a crash impact texts your contacts unless cancelled'
           : 'Logging · record only, no alerts are sent'}
       </div>
+      {mismatch && (
+        <p className="tl-error">
+          Warning: the background service reports alerts {serviceAlerts ? 'ON' : 'OFF'}, which does not
+          match this trip. End the trip and start again before relying on it.
+        </p>
+      )}
       {!screenAwake && (
         <p className="tl-error">Screen may turn off. Keep this page open or logging will pause.</p>
       )}
       <div className="tl-grid">
         <div><b>{fmtDuration(live?.elapsedMs || 0)}</b><span>time</span></div>
         <div><b>{fmt(live?.km, 2)}</b><span>km</span></div>
-        <div><b>{fmt(live?.speedKmh, 0)}</b><span>km/h</span></div>
+        <div><b>{live?.speedUnreliable ? '—' : fmt(live?.speedKmh, 0)}</b><span>km/h</span></div>
         <div><b>{fmt(live?.accuracy, 0)}</b><span>GPS ± m</span></div>
         <div><b>{fmt(live?.hz, 0)}</b><span>motion Hz</span></div>
+        <div><b>{fmt(live?.currentG, 1)}</b><span>now g</span></div>
         <div><b>{fmt(live?.peakG, 1)}</b><span>peak g</span></div>
-        <div><b>{live ? `${Math.round(live.coverage * 100)}%` : '—'}</b><span>sensed</span></div>
-        <div className={live?.triggers?.length ? 'tl-warn' : ''}>
-          <b>{live?.triggers?.length ?? 0}</b><span>would alert</span>
+        <div>
+          <b>{live?.coverage == null ? '—' : `${Math.round(live.coverage * 100)}%`}</b>
+          <span>sensed</span>
         </div>
+        <div className={alerts.length ? 'tl-warn' : ''}>
+          <b>{alerts.length}</b><span>would alert</span>
+        </div>
+        <div><b>{candidates}</b><span>hard braking</span></div>
       </div>
-      {live?.triggers?.length > 0 && (
+      {live?.speedUnreliable && (
+        <p className="tl-hint">Speed hidden: this GPS fix is too inaccurate to trust.</p>
+      )}
+      {triggers.length > 0 && (
         <ul className="tl-list">
-          {live.triggers.map((h) => (
-            <li key={h.t}>{new Date(h.t).toLocaleTimeString()} · {h.trigger} · {fmt(h.fromKmh, 0)} → {fmt(h.speedKmh, 0)} km/h</li>
+          {triggers.map((h) => (
+            <li key={h.t}>
+              {new Date(h.t).toLocaleTimeString()} · {h.trigger}
+              {h.kind === 'candidate' ? ' (recorded, no alert)' : ''} · {fmt(h.fromKmh, 0)} → {fmt(h.speedKmh, 0)} km/h
+            </li>
           ))}
         </ul>
       )}
@@ -217,7 +240,13 @@ function TripList({ trips, onRefresh, onResume, onFinish }) {
       <h2>Logged trips</h2>
       <p className="tl-summary">
         {total.trips} trips · {fmt(total.km, 1)} km · {fmt(total.hours, 1)} h ·{' '}
-        {total.triggers} would-alert · {fmt(total.per100km, 2)} per 100 km
+        {total.alerts} confirmed alert(s) · {total.candidates} hard-braking ·{' '}
+        {total.rateReliable ? `${fmt(total.per100km, 2)} per 100 km` : `per 100 km needs ${MIN_KM_FOR_RATE} km`}
+      </p>
+      <p className="tl-hint">
+        Only confirmed alerts count as false alarms. A hard-braking record is a speed drop with no
+        impact evidence; it is kept so we can report how often the old speed-only rule would have texted
+        someone. Unusable trips (poor GPS) still appear, flagged below.
       </p>
       {message && <p className="tl-hint">{message}</p>}
       {trips.length === 0 && <p className="tl-hint">No trips yet.</p>}
@@ -229,7 +258,10 @@ function TripList({ trips, onRefresh, onResume, onFinish }) {
               <span>
                 {t.vehicle} · {t.placement} · {fmt((t.distanceM || 0) / 1000, 1)} km ·{' '}
                 {fmtDuration((t.endedAt || t.lastSavedAt || t.startedAt) - t.startedAt)} ·{' '}
-                {t.triggerCount || 0} would-alert{t.endedAt ? '' : ' · not ended'}
+                {t.alertCount ?? t.triggerCount ?? 0} alert(s)
+                {t.candidateCount ? ` · ${t.candidateCount} hard-braking` : ''}
+                {t.usable === false ? ' · UNUSABLE GPS' : ''}
+                {t.endedAt ? '' : ' · not ended'}
               </span>
             </div>
             {!t.endedAt && (
@@ -252,7 +284,7 @@ function TripList({ trips, onRefresh, onResume, onFinish }) {
 }
 
 export default function TripLogger() {
-  const { trip, live, screenAwake, error, start, stop, mark, resume, finishSaved } = useTripRecorder();
+  const { trip, live, screenAwake, error, serviceAlerts, start, stop, mark, resume, finishSaved } = useTripRecorder();
   const [trips, setTrips] = useState([]);
 
   const refresh = useCallback(() => {
@@ -283,7 +315,7 @@ export default function TripLogger() {
         )}
       </header>
       {trip ? (
-        <LiveView trip={trip} live={live} screenAwake={screenAwake} onMark={mark} onStop={handleStop} />
+        <LiveView trip={trip} live={live} screenAwake={screenAwake} serviceAlerts={serviceAlerts} onMark={mark} onStop={handleStop} />
       ) : (
         <>
           {trips.some((t) => !t.endedAt) && (

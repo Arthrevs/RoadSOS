@@ -44,6 +44,14 @@ OVERPASS_MIRRORS = [
 OVERPASS_TIMEOUT = 10.0
 DEDUP_RADIUS_M = 50  # 50-metre clustering radius
 
+# Public Overpass servers refuse requests that look like a generic HTTP library.
+# The Overpass usage policy asks for a descriptive agent with a contact URL; an
+# honest one is the difference between a 200 and a blanket block.
+OVERPASS_HEADERS = {
+    "User-Agent": "RoadSOS/1.2 (road-safety project; +https://roadsos-frontend.vercel.app)",
+    "Accept": "application/json",
+}
+
 CATEGORY_MAP: list[tuple[tuple[str, str], str]] = [
     (("amenity", "hospital"), "hospital"),
     (("amenity", "clinic"), "hospital"),
@@ -222,7 +230,7 @@ async def _fetch_racing(query: str) -> dict:
 
     async def _one(endpoint: str) -> dict:
         async with httpx.AsyncClient(timeout=OVERPASS_TIMEOUT) as client:
-            resp = await client.post(endpoint, data={"data": query})
+            resp = await client.post(endpoint, data={"data": query}, headers=OVERPASS_HEADERS)
             resp.raise_for_status()
             return resp.json()
 
