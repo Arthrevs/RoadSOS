@@ -182,8 +182,12 @@ function LiveView({ trip, live, screenAwake, serviceAlerts, onMark, onStop }) {
         </div>
         <div><b>{candidates}</b><span>hard braking</span></div>
       </div>
-      {live?.speedUnreliable && (
-        <p className="tl-hint">Speed hidden: this GPS fix is too inaccurate to trust.</p>
+      {live?.gpsLostMs != null ? (
+        <p className="tl-error">No GPS fix for {fmtDuration(live.gpsLostMs)}. Speed and crash detection are paused.</p>
+      ) : (
+        live?.speedUnreliable && (
+          <p className="tl-hint">Speed hidden: this GPS fix is too inaccurate to trust.</p>
+        )
       )}
       {triggers.length > 0 && (
         <ul className="tl-list">

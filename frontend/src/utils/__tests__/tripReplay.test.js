@@ -3,7 +3,7 @@ import { floatsToBase64 } from '../tripMath';
 import { groupResults, isNightAt, replayTrip, sampleTrack, splitTrips, sunElevation } from '../tripReplay';
 
 // Builds an exported trip: 1 Hz GPS heading north at `speeds` (m/s), with
-// 50 Hz resting motion and optional spikes { atS, g }.
+// 50 Hz resting motion and optional 80 ms impacts { atS, g }.
 function makeTrip({ t0 = Date.UTC(2026, 11, 12, 6, 0, 0), speeds, spikes = [], meta = {} }) {
   const accel = [];
   const gps = [];
@@ -13,7 +13,9 @@ function makeTrip({ t0 = Date.UTC(2026, 11, 12, 6, 0, 0), speeds, spikes = [], m
     lat += v / 111_000;
     gps.push({ t: t0 + s * 1000, rx: t0 + s * 1000 + 200, lat, lon: 85.82, speed: v, accuracy: 8 });
   });
-  for (const { atS, g } of spikes) accel.push(atS * 1000, 0, 0, g * 9.81);
+  for (const { atS, g } of spikes) {
+    for (let ms = 0; ms <= 80; ms += 10) accel.push(atS * 1000 + ms, 0, 0, g * 9.81);
+  }
   return {
     format: 'roadsos-trip/1',
     trip: { id: `trip-${t0}`, startedAt: t0, endedAt: t0 + speeds.length * 1000, vehicle: 'car', placement: 'mount', rain: false, gapMs: 0, ...meta },

@@ -10,6 +10,9 @@
  * `hard_braking` unless accelerometer evidence arrives within the confirm
  * window, in which case it is a real alert. This is what stops an aggressive
  * but legal brake from texting someone's family.
+ *
+ * Impact evidence is a SUSTAINED pulse, not one reading: a phone dropped in the
+ * field test produced a 13.7 g spike about 30 ms long.
  */
 
 export const DEFAULT_CONFIG = Object.freeze({
@@ -22,12 +25,33 @@ export const DEFAULT_CONFIG = Object.freeze({
   // it, 45 km/h ... 0 ... 0 ... 0 ... 45 km/h ... 0 would fire.
   maxFastGapMs: 2_000,
   gThreshold: 3.5,
+  // An impact must stay over the threshold this long, by sample timestamps.
+  minImpactMs: 50,
+  // Readings over the threshold further apart than this are separate spikes;
+  // the slack allows one reading to dip at 50 Hz and above.
+  maxImpactGapMs: 40,
   accelConfirmMs: 3_000,
   cooldownMs: 12_000,
 });
 
 export function gForceOf(x, y, z) {
   return Math.sqrt(x * x + y * y + z * z) / 9.81;
+}
+
+/**
+ * Returns a function fed every accelerometer reading (g, time in ms) that is
+ * true while the reading belongs to a pulse at least `minImpactMs` long.
+ * Timestamps, not sample counts: the sensor rate varies from 50 to 120 Hz.
+ */
+export function createImpactPulse({ gThreshold, minImpactMs, maxImpactGapMs }) {
+  let start = null;
+  let last = null;
+  return (g, t) => {
+    if (!(g > gThreshold)) return false;
+    if (start === null || t - last > maxImpactGapMs || t < last) start = t;
+    last = t;
+    return t - start >= minImpactMs;
+  };
 }
 
 /**
@@ -41,6 +65,7 @@ export function createCrashDetector(overrides = {}) {
   const cfg = { ...DEFAULT_CONFIG, ...overrides };
   let history = [];
   let accelSpikeAt = null;
+  let impact = createImpactPulse(cfg);
   let lastFiredAt = -Infinity;
   // A collapse waiting for impact evidence: { now, fromKmh, t }.
   let pending = null;
@@ -111,7 +136,7 @@ export function createCrashDetector(overrides = {}) {
   }
 
   function onAccel(gForce, t, now = t) {
-    if (gForce <= cfg.gThreshold) return null;
+    if (!impact(gForce, t)) return null;
     accelSpikeAt = now;
     if (pending && now - pending.now <= cfg.accelConfirmMs) {
       pending = null;
@@ -125,5 +150,15 @@ export function createCrashDetector(overrides = {}) {
     return takeExpiredCandidate(now);
   }
 
-  return { onGps, onAccel, poll, config: cfg };
+  /** Forgets everything, for when the clock behind the times has restarted. */
+  function reset() {
+    history = [];
+    accelSpikeAt = null;
+    lastFiredAt = -Infinity;
+    pending = null;
+    collapseFromKmh = null;
+    impact = createImpactPulse(cfg);
+  }
+
+  return { onGps, onAccel, poll, reset, config: cfg };
 }

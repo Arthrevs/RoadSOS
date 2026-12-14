@@ -14,7 +14,7 @@
 
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
-import { groupResults, replayTrip, splitTrips } from '../frontend/src/utils/tripReplay.js';
+import { diagnoseTrip, groupResults, replayTrip, splitTrips } from '../frontend/src/utils/tripReplay.js';
 
 const args = process.argv.slice(2);
 const overrides = {};
@@ -45,6 +45,13 @@ function report(title, set) {
   for (const r of rows) {
     console.log([r.file, r.trip.vehicle, r.trip.placement, fmt(r.km), fmt(r.nightKm), fmt(r.hours, 2),
       `${Math.round(r.covered * 100)}%`, fmt(r.peakG), r.hits.length].join(' | '));
+  }
+  console.log('\nfile | fixes | rejected | last fix at s | longest GPS gap s | max km/h | motion Hz | distinct stamps');
+  for (const doc of set) {
+    const d = diagnoseTrip(doc);
+    console.log([doc.file, d.fixes, d.rejectedFixes, fmt(d.lastFixAfterS, 0), fmt(d.longestGapS, 0), fmt(d.maxKmh),
+      fmt(d.motionHz, 0), d.distinctStampRatio == null ? '-' : `${Math.round(d.distinctStampRatio * 100)}%`].join(' | '));
+    for (const e of d.events) console.log(`    ${new Date(e.t).toISOString()} ${e.type}: ${e.detail}`);
   }
   console.log('\ngroup | trips | km | night km | hours | would-alert | per 100 km | per hour');
   for (const [k, g] of groupResults(rows)) {

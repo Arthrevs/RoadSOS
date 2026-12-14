@@ -1,0 +1,75 @@
+# Scenarios run by BOTH crashDetector/tripFeed (JS) and CrashRule (Java).
+# Times in ms. Synthetic, modelled on the field-test findings; not recorded data.
+#   case <name>
+#   gps <t> <km/h> <accuracy m>
+#   pulse <start> <duration ms> <g>     samples every 10 ms, both ends included
+#   expect <alerts> <hard-braking candidates>
+
+case hard braking 40 to 5 with a quiet phone
+gps 0 40 8
+gps 1000 40 8
+gps 2000 20 8
+gps 3000 5 8
+expect 0 1
+
+case phone dropped during hard braking, 30 ms 13.7 g spike
+gps 0 40 8
+gps 1000 40 8
+pulse 1500 130 0.1
+pulse 1640 30 13.7
+gps 2000 20 8
+gps 3000 5 8
+expect 0 1
+
+case single sample over threshold during hard braking
+gps 0 40 8
+gps 1000 40 8
+pulse 2500 0 5
+gps 2000 20 8
+gps 3000 5 8
+expect 0 1
+
+case two short bounces do not add up to a pulse
+gps 0 45 8
+gps 1000 45 8
+gps 2000 0 8
+pulse 2300 20 9
+pulse 2500 20 9
+expect 0 1
+
+case sustained impact with the stop
+gps 0 45 8
+gps 1000 45 8
+gps 2000 0 8
+pulse 2200 80 6
+expect 1 0
+
+case sustained impact with one sample dipping under threshold
+gps 0 45 8
+gps 1000 45 8
+gps 2000 0 8
+pulse 2200 30 6
+pulse 2250 30 6
+expect 1 0
+
+case inaccurate fix cannot fake a collapse
+gps 0 45 8
+gps 1000 45 8
+pulse 1500 80 6
+gps 2000 0 30
+expect 0 0
+
+case 156 m indoor fix is ignored
+gps 0 16.5 156
+gps 1000 45 156
+gps 2000 45 156
+gps 3000 0 156
+pulse 3100 80 6
+expect 0 0
+
+case a 24 m fix is still used
+gps 0 45 24
+gps 1000 45 24
+pulse 1500 80 6
+gps 2000 0 24
+expect 1 0

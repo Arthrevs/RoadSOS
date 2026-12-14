@@ -6,6 +6,7 @@
 
 import { createCrashDetector, gForceOf } from './crashDetector.js';
 import { base64ToFloats, distanceStepM, haversineM } from './tripMath.js';
+import { createTripFeed, fixUsable } from './tripFeed.js';
 
 // Civil twilight: the sun this far below the horizon counts as night.
 const NIGHT_SUN_ELEVATION_DEG = -6;
@@ -36,11 +37,57 @@ export function tripEvents(doc) {
   for (const c of doc.chunks || []) {
     const a = base64ToFloats(c.accel || '');
     for (let i = 0; i + 3 < a.length; i += 4) {
-      events.push({ kind: 'a', at: c.t0 + a[i], g: gForceOf(a[i + 1], a[i + 2], a[i + 3]) });
+      const mono = c.mt0 != null ? c.mt0 + a[i] : undefined;
+      events.push({ kind: 'a', at: c.t0 + a[i], mono, g: gForceOf(a[i + 1], a[i + 2], a[i + 3]) });
     }
     for (const f of c.gps || []) events.push({ kind: 'g', at: f.rx ?? f.t, f });
   }
   return events.sort((x, y) => x.at - y.at);
+}
+
+/**
+ * What the recording itself looks like: how long GPS lasted, how much of it was
+ * good enough to use, and whether motion timestamps can be trusted.
+ */
+export function diagnoseTrip(doc) {
+  const events = tripEvents(doc);
+  const fixes = events.filter((e) => e.kind === 'g');
+  const motion = events.filter((e) => e.kind === 'a');
+  const trip = doc.trip || {};
+  const start = trip.startedAt ?? events[0]?.at ?? 0;
+  const end = trip.endedAt || trip.lastSavedAt || events[events.length - 1]?.at || start;
+
+  let longestGapMs = 0;
+  let previous = start;
+  for (const e of fixes) {
+    longestGapMs = Math.max(longestGapMs, e.at - previous);
+    previous = e.at;
+  }
+  longestGapMs = Math.max(longestGapMs, end - previous);
+
+  const speeds = fixes.filter((e) => e.f.speed != null && fixUsable(e.f)).map((e) => e.f.speed * 3.6);
+  const rejected = fixes.filter((e) => !fixUsable(e.f)).length;
+
+  // Time actually spent sensing: pauses over 2 s are not part of the rate.
+  let sensedMs = 0;
+  for (let i = 1; i < motion.length; i += 1) {
+    const dt = motion[i].at - motion[i - 1].at;
+    if (dt <= 2_000) sensedMs += dt;
+  }
+  const stamps = new Set(motion.map((e) => Math.round(e.at))).size;
+
+  return {
+    fixes: fixes.length,
+    rejectedFixes: rejected,
+    lastFixAfterS: fixes.length ? (fixes[fixes.length - 1].at - start) / 1000 : null,
+    longestGapS: longestGapMs / 1000,
+    maxKmh: speeds.length ? speeds.reduce((a, b) => Math.max(a, b)) : null,
+    motionSamples: motion.length,
+    motionHz: sensedMs > 0 ? (motion.length / sensedMs) * 1000 : null,
+    // Well below 1 means samples share timestamps.
+    distinctStampRatio: motion.length ? stamps / motion.length : null,
+    events: trip.events || [],
+  };
 }
 
 /**
@@ -51,20 +98,16 @@ export function tripEvents(doc) {
  * rule would have escalated. Reporting both is the point of the field study.
  */
 export function replayTrip(doc, overrides = {}) {
-  const det = createCrashDetector(overrides);
+  const feed = createTripFeed(createCrashDetector(overrides));
   const hits = [];
   let prev = null;
   let km = 0;
   let nightKm = 0;
   let peakG = 0;
-  let lastRuleT = null;
-  let lastAt = null;
   for (const e of tripEvents(doc)) {
-    lastAt = e.at;
     if (e.kind === 'a') {
       if (e.g > peakG) peakG = e.g;
-      const h = det.onAccel(e.g, e.at);
-      if (h) hits.push(h);
+      hits.push(...feed.accel(e.g, { wall: e.at, mono: e.mono }));
       continue;
     }
     const f = e.f;
@@ -72,23 +115,10 @@ export function replayTrip(doc, overrides = {}) {
     km += step;
     if (step > 0 && isNightAt(f.t, f.lat, f.lon)) nightKm += step;
     prev = f;
-
-    // Native fixes carry a monotonic stamp; fall back to the GPS time.
-    const ruleT = f.mt != null ? f.mt : f.t;
-    const accurate = f.accuracy == null || f.accuracy <= 50;
-    if (f.speed != null && accurate && (lastRuleT == null || ruleT > lastRuleT)) {
-      lastRuleT = ruleT;
-      const h = det.onGps(f.speed * 3.6, ruleT, e.at);
-      if (h) hits.push(h);
-    }
-    const expired = det.poll(e.at);
-    if (expired) hits.push(expired);
+    hits.push(...feed.fix(f, { wall: e.at, mono: f.rxm }));
   }
   // A candidate created on the last fix still needs to be flushed.
-  if (lastAt != null) {
-    const expired = det.poll(lastAt + 5_000);
-    if (expired) hits.push(expired);
-  }
+  hits.push(...feed.flush());
 
   const alerts = hits.filter((h) => h.kind !== 'candidate');
   const candidates = hits.filter((h) => h.kind === 'candidate');

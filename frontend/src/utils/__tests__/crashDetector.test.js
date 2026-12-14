@@ -12,6 +12,13 @@ function runGps(det, speeds, t0 = 0, stepMs = 1000) {
   return hits;
 }
 
+// An 80 ms impact ending at `t`; returns the hit, if any sample produced one.
+function impact(det, g, t) {
+  let hit = null;
+  for (let s = t - 80; s <= t; s += 10) hit = det.onAccel(g, s) || hit;
+  return hit;
+}
+
 describe('crash detector matches the live app', () => {
   it('uses the same thresholds as hooks/useLocation.js', () => {
     const src = readFileSync(new URL('../../hooks/useLocation.js', import.meta.url), 'utf8');
@@ -27,6 +34,8 @@ describe('crash detector matches the live app', () => {
       minSustainedSamples: read('MIN_SUSTAINED_SAMPLES'),
       maxFastGapMs: read('MAX_FAST_GAP_MS'),
       gThreshold: read('CRASH_G_THRESHOLD'),
+      minImpactMs: read('MIN_IMPACT_MS'),
+      maxImpactGapMs: read('MAX_IMPACT_GAP_MS'),
       accelConfirmMs: read('ACCEL_CONFIRM_MS'),
       cooldownMs: read('CRASH_COOLDOWN_MS'),
     });
@@ -68,27 +77,27 @@ describe('speed collapse alone is never an alert', () => {
 describe('accelerometer confirmation', () => {
   it('never fires on a spike alone', () => {
     const det = createCrashDetector();
-    expect(det.onAccel(8, 1000)).toBeNull();
+    expect(impact(det, 8, 1000)).toBeNull();
   });
 
   it('alerts when a spike precedes the stop', () => {
     const det = createCrashDetector();
     det.onGps(60, 0);
     det.onGps(60, 1000);
-    det.onAccel(5, 1500);
+    impact(det, 5, 1500);
     expect(det.onGps(2, 2000)).toMatchObject({ t: 2000, trigger: 'gps+accel', kind: 'alert' });
   });
 
   it('alerts when the impact follows the stop within 3 s', () => {
     const det = createCrashDetector();
     expect(runGps(det, [60, 60, 2])).toHaveLength(0);
-    expect(det.onAccel(6, 3000)).toMatchObject({ trigger: 'gps+accel', kind: 'alert' });
+    expect(impact(det, 6, 3000)).toMatchObject({ trigger: 'gps+accel', kind: 'alert' });
   });
 
   it('does not confirm with an impact after the window', () => {
     const det = createCrashDetector();
     runGps(det, [60, 60, 2]);
-    expect(det.onAccel(9, 6000)).toBeNull();
+    expect(impact(det, 9, 6000)).toBeNull();
   });
 });
 
@@ -97,17 +106,17 @@ describe('cooldown', () => {
     const det = createCrashDetector();
     det.onGps(60, 0);
     det.onGps(60, 1000);
-    det.onAccel(5, 1500);
+    impact(det, 5, 1500);
     expect(det.onGps(2, 2000)).not.toBeNull();
 
     det.onGps(60, 4000);
     det.onGps(60, 5000);
-    det.onAccel(5, 5500);
+    impact(det, 5, 5500);
     expect(det.onGps(2, 6000)).toBeNull();
 
     det.onGps(60, 20_000);
     det.onGps(60, 21_000);
-    det.onAccel(5, 21_500);
+    impact(det, 5, 21_500);
     expect(det.onGps(2, 22_000)).not.toBeNull();
   });
 });
@@ -124,7 +133,7 @@ describe('fix time vs arrival time', () => {
     // GPS fix timestamps lag the wall clock by 5 s; the spike is 1 s before arrival.
     det.onGps(60, 0, 5_000);
     det.onGps(60, 1_000, 6_000);
-    det.onAccel(5, 6_500);
+    impact(det, 5, 6_500);
     expect(det.onGps(2, 2_000, 7_000)).toMatchObject({ t: 7_000, trigger: 'gps+accel' });
   });
 });
@@ -134,7 +143,7 @@ describe('alert reports the speed before the stop', () => {
     const d = createCrashDetector();
     d.onGps(55, 0);
     d.onGps(62, 1000);
-    d.onAccel(6, 2500);
+    impact(d, 6, 2500);
     const hit = d.onGps(2, 2000);
     expect(hit.fromKmh).toBe(62);
   });

@@ -103,6 +103,7 @@ export async function exportTrip(tripId) {
     chunks: chunks.map((c) => ({
       seq: c.seq,
       t0: c.t0,
+      mt0: c.mt0,
       accelLayout: 'dtMs,x,y,z float32 little-endian, base64',
       accel: floatsToBase64(c.accel),
       gps: c.gps,

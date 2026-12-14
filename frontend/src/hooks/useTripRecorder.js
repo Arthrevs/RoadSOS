@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createCrashDetector, gForceOf } from '../utils/crashDetector';
+import { createTripFeed, fixUsable } from '../utils/tripFeed';
 import { base64ToFloats, distanceStepM } from '../utils/tripMath';
 import { NativeTripLogger, serviceOptions } from '../utils/nativeTripLogger';
 import { getEmergencyContacts, getMedicalId } from '../utils/medicalId';
@@ -10,9 +11,15 @@ const FLUSH_EVERY_MS = 10_000;
 // A pause longer than this between motion events means sensing stopped
 // (screen off, app switched, OS throttling) and that time was not covered.
 const SENSOR_GAP_MS = 2_000;
-// Fixes worse than this cannot inform speed or crash detection — the same
-// gate distance uses. Testing produced a fake 17 km/h at ±156 m.
-const MAX_RULE_ACCURACY_M = 50;
+// A trip whose fixes are mostly worse than this is not usable for the study.
+// Speed and crash detection use the stricter gate in tripFeed.js.
+const MAX_USABLE_ACCURACY_M = 50;
+// A speed older than this is not the current speed. The APK hands data over in
+// 10 s batches, so its limit has to be longer than one batch.
+const STALE_FIX_MS = NativeTripLogger ? 15_000 : 10_000;
+// Browser only: restart a location watch that has been silent this long.
+const WATCH_SILENT_MS = 60_000;
+const MAX_EVENTS = 500;
 
 function median(values) {
   if (!values.length) return null;
@@ -28,7 +35,7 @@ function noteFix(stats, fix) {
   if (fix.accuracy != null) {
     // Bounded: accuracy values are only used for the quality summary.
     if (stats.accValues.length < 5_000) stats.accValues.push(fix.accuracy);
-    if (fix.accuracy > MAX_RULE_ACCURACY_M) stats.accOver50 += 1;
+    if (fix.accuracy > MAX_USABLE_ACCURACY_M) stats.accOver50 += 1;
   }
 }
 
@@ -39,13 +46,8 @@ function noteFix(stats, fix) {
 function tripUsable(stats) {
   if (!stats || stats.fixCount === 0) return false;
   const med = median(stats.accValues);
-  if (med != null && med > MAX_RULE_ACCURACY_M) return false;
+  if (med != null && med > MAX_USABLE_ACCURACY_M) return false;
   return stats.accOver50 / stats.fixCount <= 0.5;
-}
-
-function fixUsableForRule(fix) {
-  // Unknown accuracy is allowed (some fixes omit it); known-bad is not.
-  return fix.accuracy == null || fix.accuracy <= MAX_RULE_ACCURACY_M;
 }
 
 async function ensureMotionPermission() {
@@ -72,23 +74,41 @@ export function useTripRecorder() {
   const [serviceAlerts, setServiceAlerts] = useState(null);
 
   const tripRef = useRef(null);
-  const detectorRef = useRef(null);
-  const bufRef = useRef({ accel: [], gps: [], t0: 0, seq: 0 });
+  const feedRef = useRef(null);
+  const bufRef = useRef({ accel: [], gps: [], t0: null, mt0: null, seq: 0 });
   const lastFixRef = useRef(null);
   const lastSampleRef = useRef(null);
-  const lastRuleTRef = useRef(null);
   const statsRef = useRef(null);
   const cleanupRef = useRef([]);
 
-  const recordTrigger = useCallback((hit) => {
+  const recordTriggers = useCallback((hits) => {
     const t = tripRef.current;
-    if (!hit || !t) return;
+    if (!hits.length || !t) return;
     const fix = lastFixRef.current;
+    const speedKmh = fix && fixUsable(fix) ? fix.speedKmh : null;
     t.triggers = [
       ...t.triggers,
-      { ...hit, lat: fix?.lat ?? null, lon: fix?.lon ?? null, speedKmh: fix?.speedKmh ?? null },
+      ...hits.map((hit) => ({ ...hit, lat: fix?.lat ?? null, lon: fix?.lon ?? null, speedKmh })),
     ];
   }, []);
+
+  // Diagnostics (GPS lost, screen off, ...) are saved with the trip.
+  const noteEvents = useCallback((list) => {
+    const t = tripRef.current;
+    if (!list?.length || !t) return;
+    t.events = [...(t.events || []), ...list].slice(-MAX_EVENTS);
+  }, []);
+
+  // Stores one motion sample. Offsets come from the monotonic clock, so two
+  // samples never share a time just because they were delivered together.
+  const bufferSample = (wall, mono, x, y, z) => {
+    const buf = bufRef.current;
+    if (buf.t0 == null) {
+      buf.t0 = wall;
+      buf.mt0 = mono;
+    }
+    buf.accel.push(mono != null && buf.mt0 != null ? mono - buf.mt0 : wall - buf.t0, x, y, z);
+  };
 
   // Native path: the background service hands over everything recorded since
   // the last call. Events are replayed in time order so the detector sees
@@ -96,11 +116,11 @@ export function useTripRecorder() {
   const ingestNative = useCallback((chunk) => {
     if (!chunk || chunk.t0 == null) return;
     const s = statsRef.current;
-    const buf = bufRef.current;
     const raw = chunk.accel ? base64ToFloats(chunk.accel) : new Float32Array(0);
     const events = [];
     for (let i = 0; i < raw.length; i += 4) events.push({ at: chunk.t0 + raw[i], i });
     for (const f of chunk.gps || []) events.push({ at: f.rx ?? f.t, f });
+    noteEvents(chunk.events);
     events.sort((a, b) => a.at - b.at);
 
     for (const e of events) {
@@ -108,15 +128,9 @@ export function useTripRecorder() {
         const fix = { ...e.f, speedKmh: e.f.speed != null ? e.f.speed * 3.6 : null };
         s.distanceM += distanceStepM(lastFixRef.current, fix);
         lastFixRef.current = fix;
-        buf.gps.push(e.f);
+        bufRef.current.gps.push(e.f);
         noteFix(s, fix);
-        // Native fixes carry a monotonic stamp (mt). Prefer it: a wall-clock
-        // jump must not be able to fake a 2.5 s collapse.
-        const ruleT = e.f.mt != null ? e.f.mt : fix.t;
-        if (e.f.speed != null && fixUsableForRule(fix) && (lastRuleTRef.current == null || ruleT > lastRuleTRef.current)) {
-          lastRuleTRef.current = ruleT;
-          recordTrigger(detectorRef.current.onGps(fix.speedKmh, ruleT, e.at));
-        }
+        recordTriggers(feedRef.current.fix(e.f, { wall: e.at, mono: e.f.rxm }));
         continue;
       }
       const [x, y, z] = [raw[e.i + 1], raw[e.i + 2], raw[e.i + 3]];
@@ -124,13 +138,21 @@ export function useTripRecorder() {
         s.gapMs += e.at - lastSampleRef.current;
       }
       lastSampleRef.current = e.at;
-      buf.accel.push(e.at - buf.t0, x, y, z);
+      const mono = chunk.mt0 != null ? chunk.mt0 + raw[e.i] : undefined;
+      bufferSample(e.at, mono, x, y, z);
       s.samples += 1;
       s.hzCount += 1;
       const g = gForceOf(x, y, z);
       if (g > s.peakG) s.peakG = g;
       s.currentG = g;
-      recordTrigger(detectorRef.current.onAccel(g, e.at));
+      recordTriggers(feedRef.current.accel(g, { wall: e.at, mono }));
+    }
+    // Candidates expire against the data's own clock: an impact may still be
+    // waiting in the next batch, so the wall clock must not expire them.
+    const last = events[events.length - 1];
+    if (last) {
+      const mono = last.f ? last.f.rxm : chunk.mt0 != null ? chunk.mt0 + raw[last.i] : undefined;
+      recordTriggers(feedRef.current.poll({ wall: last.at, mono }));
     }
     if (chunk.droppedSamples) s.droppedSamples = chunk.droppedSamples;
     // Data arrives in 10 s batches, so the rate comes from the batch itself.
@@ -138,7 +160,7 @@ export function useTripRecorder() {
       const spanS = (raw[raw.length - 4] - raw[0]) / 1000;
       if (spanS > 0) s.nativeHz = (raw.length / 4 - 1) / spanS;
     }
-  }, [recordTrigger]);
+  }, [recordTriggers, noteEvents]);
 
   const flush = useCallback(async () => {
     const t = tripRef.current;
@@ -154,11 +176,12 @@ export function useTripRecorder() {
     const chunk = {
       tripId: t.id,
       seq: buf.seq,
-      t0: buf.t0,
+      t0: buf.t0 ?? Date.now(),
+      mt0: buf.mt0,
       accel: new Float32Array(buf.accel),
       gps: buf.gps,
     };
-    bufRef.current = { accel: [], gps: [], t0: Date.now(), seq: buf.seq + 1 };
+    bufRef.current = { accel: [], gps: [], t0: null, mt0: null, seq: buf.seq + 1 };
     const s = statsRef.current;
     // Candidates are recorded as evidence but must never be counted as alerts.
     const alertCount = t.triggers.filter((x) => x.kind !== 'candidate').length;
@@ -192,11 +215,10 @@ export function useTripRecorder() {
   const openSession = useCallback((tripObj, seq) => {
     const now = Date.now();
     tripRef.current = tripObj;
-    detectorRef.current = createCrashDetector();
-    bufRef.current = { accel: [], gps: [], t0: now, seq };
+    feedRef.current = createTripFeed(createCrashDetector());
+    bufRef.current = { accel: [], gps: [], t0: null, mt0: null, seq };
     lastFixRef.current = null;
     lastSampleRef.current = null;
-    lastRuleTRef.current = null;
     statsRef.current = {
       distanceM: tripObj.distanceM || 0,
       samples: tripObj.samples || 0,
@@ -217,27 +239,30 @@ export function useTripRecorder() {
       const acc = event.accelerationIncludingGravity;
       if (!acc || acc.x == null) return;
       const t = Date.now();
+      // When the reading was dispatched, on the monotonic clock.
+      const mono = event.timeStamp || performance.now();
       const s = statsRef.current;
-      const buf = bufRef.current;
       if (lastSampleRef.current !== null && t - lastSampleRef.current > SENSOR_GAP_MS) {
         s.gapMs += t - lastSampleRef.current;
       }
       lastSampleRef.current = t;
-      buf.accel.push(t - buf.t0, acc.x, acc.y, acc.z);
+      bufferSample(t, mono, acc.x, acc.y, acc.z);
       s.samples += 1;
       s.hzCount += 1;
       const g = gForceOf(acc.x, acc.y, acc.z);
       if (g > s.peakG) s.peakG = g;
       s.currentG = g;
-      recordTrigger(detectorRef.current.onAccel(g, t));
+      recordTriggers(feedRef.current.accel(g, { wall: t, mono }));
     };
 
     const onFix = (pos) => {
       const { latitude, longitude, speed, accuracy } = pos.coords;
       const rx = Date.now();
+      const rxm = performance.now();
       const fix = {
         t: pos.timestamp,
         rx,
+        rxm,
         lat: latitude,
         lon: longitude,
         speed,
@@ -246,30 +271,41 @@ export function useTripRecorder() {
       };
       statsRef.current.distanceM += distanceStepM(lastFixRef.current, fix);
       lastFixRef.current = fix;
-      bufRef.current.gps.push({ t: fix.t, rx, lat: fix.lat, lon: fix.lon, speed, accuracy });
+      bufRef.current.gps.push({ t: fix.t, rx, rxm, lat: fix.lat, lon: fix.lon, speed, accuracy });
       noteFix(statsRef.current, fix);
-      // No speed reading means no velocity check; a low-accuracy fix is too
-      // noisy to decide whether someone crashed.
-      if (
-        speed != null &&
-        fixUsableForRule(fix) &&
-        (lastRuleTRef.current == null || fix.t > lastRuleTRef.current)
-      ) {
-        lastRuleTRef.current = fix.t;
-        recordTrigger(detectorRef.current.onGps(fix.speedKmh, fix.t, rx));
-      }
+      recordTriggers(feedRef.current.fix(fix, { wall: rx, mono: rxm }));
     };
 
     const listeners = [];
     if (!NativeTripLogger) {
       window.addEventListener('devicemotion', onMotion);
-      const watchId = navigator.geolocation.watchPosition(
-        onFix,
-        () => {},
-        { enableHighAccuracy: true, timeout: 30_000, maximumAge: 0 },
-      );
+      let watchId = null;
+      let heardAt = performance.now();
+      const watch = () => {
+        watchId = navigator.geolocation.watchPosition(
+          (pos) => {
+            heardAt = performance.now();
+            onFix(pos);
+          },
+          (err) => noteEvents([{ t: Date.now(), type: 'watch_error', detail: `${err.code} ${err.message}` }]),
+          { enableHighAccuracy: true, timeout: 30_000, maximumAge: 0 },
+        );
+      };
+      watch();
+      const restartTimer = setInterval(() => {
+        const silent = performance.now() - heardAt;
+        if (silent < WATCH_SILENT_MS) return;
+        noteEvents([{ t: Date.now(), type: 'gps_restart', detail: `silent ${Math.round(silent / 1000)} s` }]);
+        navigator.geolocation.clearWatch(watchId);
+        heardAt = performance.now();
+        watch();
+      }, 10_000);
+      const onVisibility = () => noteEvents([{ t: Date.now(), type: 'visibility', detail: document.visibilityState }]);
+      document.addEventListener('visibilitychange', onVisibility);
       listeners.push(
         () => window.removeEventListener('devicemotion', onMotion),
+        () => document.removeEventListener('visibilitychange', onVisibility),
+        () => clearInterval(restartTimer),
         () => navigator.geolocation.clearWatch(watchId),
       );
     }
@@ -283,8 +319,10 @@ export function useTripRecorder() {
       const nowT = Date.now();
       // A hard-braking candidate expires on time, not on the next GPS fix, so
       // ask the detector here or the event would be lost.
-      const polled = detectorRef.current.poll(nowT);
-      if (polled) recordTrigger(polled);
+      // In the APK data arrives in batches and ingestNative does this instead.
+      if (!NativeTripLogger) {
+        recordTriggers(feedRef.current.poll({ wall: nowT, mono: performance.now() }));
+      }
       s.hz = NativeTripLogger
         ? s.nativeHz ?? 0
         : s.hzCount / Math.max(1, (nowT - s.hzStart) / 1000);
@@ -293,12 +331,15 @@ export function useTripRecorder() {
       const t = tripRef.current;
       const elapsedMs = nowT - t.startedAt;
       const lastFix = lastFixRef.current;
-      const speedTrusted = lastFix ? fixUsableForRule(lastFix) : false;
+      const fixAgeMs = lastFix ? nowT - (lastFix.rx ?? lastFix.t) : null;
+      const gpsLost = fixAgeMs != null && fixAgeMs > STALE_FIX_MS;
+      const speedTrusted = !!lastFix && fixUsable(lastFix) && !gpsLost;
       setLive({
         elapsedMs,
         km: s.distanceM / 1000,
         speedKmh: speedTrusted ? lastFix?.speedKmh ?? null : null,
         speedUnreliable: !!lastFix && !speedTrusted,
+        gpsLostMs: gpsLost ? fixAgeMs : null,
         accuracy: lastFix?.accuracy ?? null,
         hz: s.hz,
         peakG: s.peakG,
@@ -316,7 +357,7 @@ export function useTripRecorder() {
       () => clearInterval(flushTimer),
       () => clearInterval(uiTimer),
     ];
-  }, [flush, recordTrigger]);
+  }, [flush, recordTriggers, noteEvents]);
 
   /**
    * Picks an unfinished trip back up after the page or app was closed. Time
@@ -430,6 +471,7 @@ export function useTripRecorder() {
       }
     }
     if (tripRef.current) {
+      recordTriggers(feedRef.current.flush());
       // Time since the last motion event also counts as uncovered.
       const s = statsRef.current;
       if (lastSampleRef.current !== null && Date.now() - lastSampleRef.current > SENSOR_GAP_MS) {
@@ -442,7 +484,7 @@ export function useTripRecorder() {
     setTrip(null);
     setLive(null);
     setServiceAlerts(null);
-  }, [flush, ingestNative]);
+  }, [flush, ingestNative, recordTriggers]);
 
   useEffect(() => () => cleanupRef.current.forEach((fn) => fn()), []);
 

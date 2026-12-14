@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { createImpactPulse } from '../utils/crashDetector';
+import { fixUsable } from '../utils/tripFeed';
 
 // ─── GPS acquisition tuning ─────────────────────────────────────────────────
 // These values are calibrated for users in remote areas (rural Assam,
@@ -24,6 +26,8 @@ const MAX_FAST_GAP_MS       = 2_000; // fast fixes must be contiguous, not two i
 // only recorded as possible hard braking: 45→0 km/h in 2.5 s is ~0.5 g, which
 // any rider does to avoid a hazard. Only an impact spike turns it into an alert.
 const CRASH_G_THRESHOLD  = 3.5;   // G-force that counts as a spike
+const MIN_IMPACT_MS      = 50;    // ...and it must last this long (a dropped phone: ~30 ms)
+const MAX_IMPACT_GAP_MS  = 40;    // readings further apart are separate spikes
 const ACCEL_CONFIRM_MS   = 3_000; // accel must agree with GPS within this window
 const CRASH_COOLDOWN_MS  = 12_000;
 
@@ -258,7 +262,8 @@ export function useLocation({ onCrashDetected } = {}) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           const { latitude, longitude, speed, accuracy } = pos.coords;
-          const speedKmh = speed != null ? mpsToKmh(speed) : 0;
+          // A poor fix still places the user, but its speed is not shown.
+          const speedKmh = !fixUsable({ accuracy }) ? null : speed != null ? mpsToKmh(speed) : 0;
           // Mark this fix as authoritative so subsequent watchPosition
           // jitter-gate logic doesn't reject it.
           gotFirstFixRef.current = true;
@@ -353,6 +358,12 @@ export function useLocation({ onCrashDetected } = {}) {
   useEffect(() => {
     if (typeof DeviceMotionEvent === 'undefined') return;
 
+    const impact = createImpactPulse({
+      gThreshold: CRASH_G_THRESHOLD,
+      minImpactMs: MIN_IMPACT_MS,
+      maxImpactGapMs: MAX_IMPACT_GAP_MS,
+    });
+
     const handleMotion = (event) => {
       const acc = event.accelerationIncludingGravity;
       if (!acc || acc.x == null) return;
@@ -360,9 +371,10 @@ export function useLocation({ onCrashDetected } = {}) {
       const magnitude = Math.sqrt(acc.x ** 2 + acc.y ** 2 + acc.z ** 2);
       const gForce = magnitude / 9.81;
 
-      if (gForce > CRASH_G_THRESHOLD) {
+      // event.timeStamp is monotonic, so a clock correction cannot stretch a pulse.
+      if (impact(gForce, event.timeStamp)) {
         // Record spike time — but do NOT fire alone.
-        // A throw or drop reaches 3.5 G easily. We only confirm if GPS
+        // A hard throw or fall can still pass. We only confirm if GPS
         // velocity has already collapsed within ACCEL_CONFIRM_MS.
         accelSpikeTimeRef.current = Date.now();
 
@@ -487,7 +499,8 @@ export function useLocation({ onCrashDetected } = {}) {
       (pos) => {
         if (cancelled) return;
         const { latitude, longitude, speed, accuracy } = pos.coords;
-        const speedKmh = speed != null ? mpsToKmh(speed) : 0;
+        const usable = fixUsable({ accuracy });
+        const speedKmh = !usable ? null : speed != null ? mpsToKmh(speed) : 0;
 
         // 1. Reject only catastrophically bad fixes (>1500 m) — but ALWAYS
         //    accept the first fix.  A 1000-m-accurate fix in Jonai is still
@@ -502,7 +515,7 @@ export function useLocation({ onCrashDetected } = {}) {
           const dLon = (longitude - prev.lon) * 111_000 * Math.cos(latitude * Math.PI / 180);
           const distM = Math.sqrt(dLat * dLat + dLon * dLon);
           if (distM < 50) {
-            if (onCrashDetected && speed != null) checkVelocityCollapse(speedKmh, pos.timestamp);
+            if (onCrashDetected && usable && speed != null) checkVelocityCollapse(speedKmh, pos.timestamp);
             return;
           }
         }
@@ -525,7 +538,7 @@ export function useLocation({ onCrashDetected } = {}) {
         });
         setLoading(false);
         setError(null);
-        if (onCrashDetected && speed !== null) {
+        if (onCrashDetected && usable && speed !== null) {
           checkVelocityCollapse(speedKmh, pos.timestamp);
         }
       },

@@ -16,6 +16,7 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.location.GnssStatus;
 import android.location.Location;
 import android.location.LocationListener;
 import android.location.LocationManager;
@@ -61,8 +62,11 @@ public class TripService extends Service implements SensorEventListener, Locatio
     static final long ALERT_COUNTDOWN_MS = 30_000;
     // A fix older than this describes where the phone was, not where it is.
     static final long MAX_FIX_AGE_MS = 2_000;
-    // Worse than this and the fix cannot decide whether someone crashed.
-    static final float MAX_RULE_ACCURACY_M = 50f;
+    // A shown speed older than this is history, not the current speed.
+    static final long MAX_SHOWN_FIX_AGE_MS = 10_000;
+    static final long WATCHDOG_PERIOD_MS = 10_000;
+    // Diagnostic events kept between two drains.
+    static final int MAX_BUFFERED_EVENTS = 500;
     // SMS result actions, so "sent" means the network accepted it.
     static final String ACTION_SMS_SENT = "in.roadsos.fieldtest.SMS_SENT";
     static final String ACTION_SMS_DELIVERED = "in.roadsos.fieldtest.SMS_DELIVERED";
@@ -80,6 +84,14 @@ public class TripService extends Service implements SensorEventListener, Locatio
     private float[] accel = new float[4 * 4096];
     private int accelLen = 0;
     private long chunkStart = 0;
+    // The same instant on the monotonic clock; sample offsets are measured from it.
+    private long chunkStartMono = 0;
+    private final SensorClock sensorClock = new SensorClock();
+    private JSONArray events = new JSONArray();
+    private GpsWatchdog gpsWatchdog;
+    private GnssStatus.Callback gnssCallback;
+    private int satellitesUsed = -1;
+    private long gnssReportAt = 0;
     private JSONArray gps = new JSONArray();
     private long samples = 0;
     private long droppedFloats = 0;
@@ -188,7 +200,10 @@ public class TripService extends Service implements SensorEventListener, Locatio
 
         synchronized (lock) {
             chunkStart = System.currentTimeMillis();
+            chunkStartMono = SystemClock.elapsedRealtime();
         }
+        noteEvent("service_start", powerState(pm));
+        watchPowerState();
 
         sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         Sensor accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
@@ -198,12 +213,111 @@ public class TripService extends Service implements SensorEventListener, Locatio
         }
 
         locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        requestGps();
+        watchSatellites();
+        gpsWatchdog = new GpsWatchdog(SystemClock.elapsedRealtime());
+        handler.postDelayed(gpsCheck, WATCHDOG_PERIOD_MS);
+        return START_STICKY;
+    }
+
+    @SuppressLint("MissingPermission")
+    private void requestGps() {
         try {
             locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this, Looper.getMainLooper());
-        } catch (SecurityException | IllegalArgumentException ignored) {
-            // Without GPS the trip still records motion; the web layer shows 0 km.
+        } catch (SecurityException | IllegalArgumentException e) {
+            // Without GPS the trip still records motion; the log says why.
+            noteEvent("gps_request_failed", e.getClass().getSimpleName() + ": " + e.getMessage());
         }
-        return START_STICKY;
+    }
+
+    // ─── Why GPS went quiet ─────────────────────────────────────────────────
+    // A field trip lost GPS after three minutes while motion kept recording,
+    // and the log could not say why. These events answer that next time.
+
+    private final Runnable gpsCheck = new Runnable() {
+        @Override
+        public void run() {
+            long now = SystemClock.elapsedRealtime();
+            if (gpsWatchdog.shouldRestart(now)) {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                String satellites = satellitesUsed < 0
+                    ? "no satellite report"
+                    : satellitesUsed + " satellites used " + (now - gnssReportAt) / 1000 + " s ago";
+                noteEvent("gps_restart", "silent " + gpsWatchdog.silentFor(now) / 1000 + " s, "
+                    + satellites + ", " + powerState(pm));
+                locationManager.removeUpdates(TripService.this);
+                requestGps();
+            }
+            handler.postDelayed(this, WATCHDOG_PERIOD_MS);
+        }
+    };
+
+    private String powerState(PowerManager pm) {
+        StringBuilder s = new StringBuilder();
+        s.append("screen ").append(pm.isInteractive() ? "on" : "off");
+        s.append(", battery saver ").append(pm.isPowerSaveMode() ? "on" : "off");
+        // 1 or 2 here means the system switches GPS off with the screen.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            s.append(", location power mode ").append(pm.getLocationPowerSaveMode());
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            s.append(", battery optimisation ")
+                .append(pm.isIgnoringBatteryOptimizations(getPackageName()) ? "exempt" : "applies");
+        }
+        return s.toString();
+    }
+
+    private final BroadcastReceiver powerReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+            String action = intent == null || intent.getAction() == null ? "" : intent.getAction();
+            noteEvent(action.substring(action.lastIndexOf('.') + 1).toLowerCase(java.util.Locale.ROOT), powerState(pm));
+        }
+    };
+
+    private void watchPowerState() {
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(Intent.ACTION_SCREEN_ON);
+        filter.addAction(Intent.ACTION_SCREEN_OFF);
+        filter.addAction(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED);
+        // System broadcasts only, so no export flag is needed.
+        ContextCompat.registerReceiver(this, powerReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED);
+    }
+
+    @SuppressLint("MissingPermission")
+    private void watchSatellites() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return;
+        gnssCallback = new GnssStatus.Callback() {
+            @Override
+            public void onSatelliteStatusChanged(GnssStatus status) {
+                int used = 0;
+                for (int i = 0; i < status.getSatelliteCount(); i++) {
+                    if (status.usedInFix(i)) used++;
+                }
+                satellitesUsed = used;
+                gnssReportAt = SystemClock.elapsedRealtime();
+            }
+        };
+        try {
+            locationManager.registerGnssStatusCallback(gnssCallback, handler);
+        } catch (SecurityException e) {
+            noteEvent("gnss_status_unavailable", e.getMessage());
+        }
+    }
+
+    private void noteEvent(String type, String detail) {
+        try {
+            JSONObject e = new JSONObject();
+            e.put("t", System.currentTimeMillis());
+            e.put("type", type);
+            e.put("detail", detail);
+            synchronized (lock) {
+                if (events.length() < MAX_BUFFERED_EVENTS) events.put(e);
+            }
+        } catch (Exception ignored) {
+            // Diagnostics must never stop a trip.
+        }
     }
 
     private void startInForeground() {
@@ -232,10 +346,9 @@ public class TripService extends Service implements SensorEventListener, Locatio
 
     @Override
     public void onSensorChanged(SensorEvent event) {
-        long now = System.currentTimeMillis();
-        // The rule compares against GPS arrival times, so both sides must use
-        // the same monotonic clock. Wall clock is kept only for the log.
-        long mono = SystemClock.elapsedRealtime();
+        // When the reading was taken, not when it was delivered: readings that
+        // arrive together must not share a time.
+        long mono = sensorClock.toElapsedMs(event.timestamp, SystemClock.elapsedRealtimeNanos());
         synchronized (lock) {
             if (accelLen + 4 > accel.length) {
                 if (accel.length >= MAX_BUFFERED_FLOATS) {
@@ -250,7 +363,7 @@ public class TripService extends Service implements SensorEventListener, Locatio
                     accel = bigger;
                 }
             }
-            accel[accelLen++] = (float) (now - chunkStart);
+            accel[accelLen++] = (float) (mono - chunkStartMono);
             accel[accelLen++] = event.values[0];
             accel[accelLen++] = event.values[1];
             accel[accelLen++] = event.values[2];
@@ -269,15 +382,23 @@ public class TripService extends Service implements SensorEventListener, Locatio
         if (location == null) return;
         // Monotonic stamp: immune to the wall clock being corrected mid-trip.
         long mono = location.getElapsedRealtimeNanos() / 1_000_000L;
+        if (gpsWatchdog != null) {
+            long lost = gpsWatchdog.onFix(SystemClock.elapsedRealtime());
+            if (lost > 0) noteEvent("gps_recovered", "after " + lost / 1000 + " s");
+        }
         try {
             JSONObject fix = new JSONObject();
             fix.put("t", location.getTime());
             fix.put("mt", mono);
             fix.put("rx", System.currentTimeMillis());
+            fix.put("rxm", SystemClock.elapsedRealtime());
             fix.put("lat", location.getLatitude());
             fix.put("lon", location.getLongitude());
             fix.put("speed", location.hasSpeed() ? location.getSpeed() : JSONObject.NULL);
             fix.put("accuracy", location.hasAccuracy() ? location.getAccuracy() : JSONObject.NULL);
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && location.hasSpeedAccuracy()) {
+                fix.put("speedAccuracy", location.getSpeedAccuracyMetersPerSecond());
+            }
             synchronized (lock) {
                 gps.put(fix);
                 lastFix = location;
@@ -288,7 +409,7 @@ public class TripService extends Service implements SensorEventListener, Locatio
 
         // The rule only sees fixes good enough to describe motion.
         if (!location.hasSpeed()) return;
-        if (location.hasAccuracy() && location.getAccuracy() > MAX_RULE_ACCURACY_M) return;
+        if (!CrashRule.usableFix(location.hasAccuracy(), location.getAccuracy())) return;
         long age = SystemClock.elapsedRealtime() - mono;
         if (age > MAX_FIX_AGE_MS) return; // stale or cached fix
         if (lastRuleMt != null && mono <= lastRuleMt) return; // duplicate / out of order
@@ -302,10 +423,14 @@ public class TripService extends Service implements SensorEventListener, Locatio
     public void onStatusChanged(String provider, int status, Bundle extras) {}
 
     @Override
-    public void onProviderEnabled(String provider) {}
+    public void onProviderEnabled(String provider) {
+        noteEvent("provider_enabled", provider);
+    }
 
     @Override
-    public void onProviderDisabled(String provider) {}
+    public void onProviderDisabled(String provider) {
+        noteEvent("provider_disabled", provider);
+    }
 
     /** Everything recorded since the last call, in the web layer's chunk shape. */
     JSONObject drain() throws Exception {
@@ -314,13 +439,17 @@ public class TripService extends Service implements SensorEventListener, Locatio
             for (int i = 0; i < accelLen; i++) bytes.putFloat(accel[i]);
             JSONObject out = new JSONObject();
             out.put("t0", chunkStart);
+            out.put("mt0", chunkStartMono);
+            out.put("events", events);
             out.put("accel", android.util.Base64.encodeToString(bytes.array(), android.util.Base64.NO_WRAP));
             out.put("gps", gps);
             out.put("samples", samples);
             out.put("droppedSamples", droppedFloats / 4);
             accelLen = 0;
             gps = new JSONArray();
+            events = new JSONArray();
             chunkStart = System.currentTimeMillis();
+            chunkStartMono = SystemClock.elapsedRealtime();
             return out;
         }
     }
@@ -485,7 +614,10 @@ public class TripService extends Service implements SensorEventListener, Locatio
             out.put("samples", samples);
             out.put("buffered", accelLen / 4);
             if (lastFix != null) {
-                out.put("speed", lastFix.hasSpeed() ? lastFix.getSpeed() : JSONObject.NULL);
+                long age = SystemClock.elapsedRealtime() - lastFix.getElapsedRealtimeNanos() / 1_000_000L;
+                boolean shown = lastFix.hasSpeed() && age <= MAX_SHOWN_FIX_AGE_MS
+                    && CrashRule.usableFix(lastFix.hasAccuracy(), lastFix.getAccuracy());
+                out.put("speed", shown ? lastFix.getSpeed() : JSONObject.NULL);
                 out.put("accuracy", lastFix.hasAccuracy() ? lastFix.getAccuracy() : JSONObject.NULL);
             }
             return out;
@@ -496,7 +628,16 @@ public class TripService extends Service implements SensorEventListener, Locatio
     public void onDestroy() {
         if (pendingSend != null) handler.removeCallbacks(pendingSend);
         if (sensorManager != null) sensorManager.unregisterListener(this);
+        handler.removeCallbacks(gpsCheck);
         if (locationManager != null) locationManager.removeUpdates(this);
+        if (gnssCallback != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            locationManager.unregisterGnssStatusCallback(gnssCallback);
+        }
+        try {
+            unregisterReceiver(powerReceiver);
+        } catch (Exception ignored) {
+            // Not registered; nothing to undo.
+        }
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         try {
             unregisterReceiver(smsReceiver);
