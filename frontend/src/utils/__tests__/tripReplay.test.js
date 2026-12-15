@@ -24,22 +24,27 @@ function makeTrip({ t0 = Date.UTC(2026, 11, 12, 6, 0, 0), speeds, spikes = [], m
 const cruise = (n, v = 16.7) => Array(n).fill(v);
 
 describe('replayTrip', () => {
-  it('counts a sudden stop as one would-alert and measures distance', () => {
+  it('records a sudden stop without impact as hard braking, not an alert', () => {
     const r = replayTrip(makeTrip({ speeds: [...cruise(30), 0.3] }));
-    expect(r.hits).toHaveLength(1);
-    expect(r.hits[0].trigger).toBe('gps_velocity');
+    expect(r.alerts).toHaveLength(0);
+    expect(r.candidates).toHaveLength(1);
+    expect(r.candidates[0].trigger).toBe('hard_braking');
     expect(r.km).toBeGreaterThan(0.45);
     expect(r.km).toBeLessThan(0.55);
   });
 
-  it('a spike just before the stop upgrades it to gps+accel', () => {
+  it('a spike just before the stop turns it into an alert', () => {
     const r = replayTrip(makeTrip({ speeds: [...cruise(30), 0.3], spikes: [{ atS: 29.9, g: 5 }] }));
-    expect(r.hits[0].trigger).toBe('gps+accel');
+    expect(r.alerts).toHaveLength(1);
+    expect(r.alerts[0].trigger).toBe('gps+accel');
+    expect(r.candidates).toHaveLength(0);
     expect(r.peakG).toBeGreaterThan(4.9);
   });
 
   it('a gradual stop is not an alert', () => {
-    expect(replayTrip(makeTrip({ speeds: [...cruise(20), 12, 8, 5, 2, 0] })).hits).toHaveLength(0);
+    const r = replayTrip(makeTrip({ speeds: [...cruise(20), 12, 8, 5, 2, 0] }));
+    expect(r.alerts).toHaveLength(0);
+    expect(r.candidates).toHaveLength(0);
   });
 
   it('accepts threshold overrides', () => {
@@ -68,13 +73,23 @@ describe('night', () => {
 describe('groupResults and splitTrips', () => {
   it('normalises per 100 km by group', () => {
     const rows = [
-      replayTrip(makeTrip({ speeds: [...cruise(60), 0.3] })),
+      replayTrip(makeTrip({ speeds: [...cruise(60), 0.3], spikes: [{ atS: 59.9, g: 5 }] })),
       replayTrip(makeTrip({ speeds: cruise(60), meta: { vehicle: 'bus' } })),
     ];
     const g = groupResults(rows);
+    expect(g.get('all').alerts).toBe(1);
     expect(g.get('all').hits).toBe(1);
     expect(g.get('vehicle:bus').hits).toBe(0);
     expect(g.get('vehicle:car').per100km).toBeGreaterThan(0);
+  });
+
+  it('keeps hard braking out of the false-alarm rate', () => {
+    const rows = [replayTrip(makeTrip({ speeds: [...cruise(60), 0.3] }))];
+    const g = groupResults(rows);
+    expect(g.get('all').alerts).toBe(0);
+    expect(g.get('all').candidates).toBe(1);
+    expect(g.get('all').per100km).toBe(0);
+    expect(g.get('all').candidatesPer100km).toBeGreaterThan(0);
   });
 
   it('keeps earlier trips for tuning and later ones for reporting', () => {

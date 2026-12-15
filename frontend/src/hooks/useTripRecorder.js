@@ -10,6 +10,43 @@ const FLUSH_EVERY_MS = 10_000;
 // A pause longer than this between motion events means sensing stopped
 // (screen off, app switched, OS throttling) and that time was not covered.
 const SENSOR_GAP_MS = 2_000;
+// Fixes worse than this cannot inform speed or crash detection — the same
+// gate distance uses. Testing produced a fake 17 km/h at ±156 m.
+const MAX_RULE_ACCURACY_M = 50;
+
+function median(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+}
+
+/** Records per-trip data-quality counters used to mark a trip usable or not. */
+function noteFix(stats, fix) {
+  if (!stats || !fix) return;
+  stats.fixCount += 1;
+  if (fix.accuracy != null) {
+    // Bounded: accuracy values are only used for the quality summary.
+    if (stats.accValues.length < 5_000) stats.accValues.push(fix.accuracy);
+    if (fix.accuracy > MAX_RULE_ACCURACY_M) stats.accOver50 += 1;
+  }
+}
+
+/**
+ * A trip is only usable for the false-alarm study if the GPS was good enough
+ * for long enough. Indoors at ±156 m the distance and speed are fiction.
+ */
+function tripUsable(stats) {
+  if (!stats || stats.fixCount === 0) return false;
+  const med = median(stats.accValues);
+  if (med != null && med > MAX_RULE_ACCURACY_M) return false;
+  return stats.accOver50 / stats.fixCount <= 0.5;
+}
+
+function fixUsableForRule(fix) {
+  // Unknown accuracy is allowed (some fixes omit it); known-bad is not.
+  return fix.accuracy == null || fix.accuracy <= MAX_RULE_ACCURACY_M;
+}
 
 async function ensureMotionPermission() {
   if (typeof DeviceMotionEvent === 'undefined') return 'unsupported';
@@ -31,12 +68,15 @@ export function useTripRecorder() {
   const [live, setLive] = useState(null);
   const [screenAwake, setScreenAwake] = useState(false);
   const [error, setError] = useState(null);
+  // What the background service actually reports, so the banner cannot lie.
+  const [serviceAlerts, setServiceAlerts] = useState(null);
 
   const tripRef = useRef(null);
   const detectorRef = useRef(null);
   const bufRef = useRef({ accel: [], gps: [], t0: 0, seq: 0 });
   const lastFixRef = useRef(null);
   const lastSampleRef = useRef(null);
+  const lastRuleTRef = useRef(null);
   const statsRef = useRef(null);
   const cleanupRef = useRef([]);
 
@@ -69,7 +109,14 @@ export function useTripRecorder() {
         s.distanceM += distanceStepM(lastFixRef.current, fix);
         lastFixRef.current = fix;
         buf.gps.push(e.f);
-        if (e.f.speed != null) recordTrigger(detectorRef.current.onGps(fix.speedKmh, fix.t, e.at));
+        noteFix(s, fix);
+        // Native fixes carry a monotonic stamp (mt). Prefer it: a wall-clock
+        // jump must not be able to fake a 2.5 s collapse.
+        const ruleT = e.f.mt != null ? e.f.mt : fix.t;
+        if (e.f.speed != null && fixUsableForRule(fix) && (lastRuleTRef.current == null || ruleT > lastRuleTRef.current)) {
+          lastRuleTRef.current = ruleT;
+          recordTrigger(detectorRef.current.onGps(fix.speedKmh, ruleT, e.at));
+        }
         continue;
       }
       const [x, y, z] = [raw[e.i + 1], raw[e.i + 2], raw[e.i + 3]];
@@ -82,6 +129,7 @@ export function useTripRecorder() {
       s.hzCount += 1;
       const g = gForceOf(x, y, z);
       if (g > s.peakG) s.peakG = g;
+      s.currentG = g;
       recordTrigger(detectorRef.current.onAccel(g, e.at));
     }
     if (chunk.droppedSamples) s.droppedSamples = chunk.droppedSamples;
@@ -112,6 +160,8 @@ export function useTripRecorder() {
     };
     bufRef.current = { accel: [], gps: [], t0: Date.now(), seq: buf.seq + 1 };
     const s = statsRef.current;
+    // Candidates are recorded as evidence but must never be counted as alerts.
+    const alertCount = t.triggers.filter((x) => x.kind !== 'candidate').length;
     const updated = {
       ...t,
       distanceM: s.distanceM,
@@ -119,6 +169,12 @@ export function useTripRecorder() {
       gapMs: s.gapMs,
       droppedSamples: s.droppedSamples || 0,
       triggerCount: t.triggers.length,
+      alertCount,
+      candidateCount: t.triggers.length - alertCount,
+      fixCount: s.fixCount,
+      medianAccuracyM: median(s.accValues),
+      pctFixesOver50m: s.fixCount ? (s.accOver50 / s.fixCount) * 100 : null,
+      usable: tripUsable(s),
       nextSeq: buf.seq + 1,
       lastSavedAt: Date.now(),
     };
@@ -140,15 +196,20 @@ export function useTripRecorder() {
     bufRef.current = { accel: [], gps: [], t0: now, seq };
     lastFixRef.current = null;
     lastSampleRef.current = null;
+    lastRuleTRef.current = null;
     statsRef.current = {
       distanceM: tripObj.distanceM || 0,
       samples: tripObj.samples || 0,
       gapMs: tripObj.gapMs || 0,
       droppedSamples: tripObj.droppedSamples || 0,
       peakG: 0,
+      currentG: null,
       hz: 0,
       hzCount: 0,
       hzStart: now,
+      fixCount: 0,
+      accOver50: 0,
+      accValues: [],
     };
     setTrip(tripObj);
 
@@ -167,6 +228,7 @@ export function useTripRecorder() {
       s.hzCount += 1;
       const g = gForceOf(acc.x, acc.y, acc.z);
       if (g > s.peakG) s.peakG = g;
+      s.currentG = g;
       recordTrigger(detectorRef.current.onAccel(g, t));
     };
 
@@ -185,8 +247,17 @@ export function useTripRecorder() {
       statsRef.current.distanceM += distanceStepM(lastFixRef.current, fix);
       lastFixRef.current = fix;
       bufRef.current.gps.push({ t: fix.t, rx, lat: fix.lat, lon: fix.lon, speed, accuracy });
-      // Same guard as useLocation: no speed reading means no velocity check.
-      if (speed != null) recordTrigger(detectorRef.current.onGps(fix.speedKmh, fix.t, rx));
+      noteFix(statsRef.current, fix);
+      // No speed reading means no velocity check; a low-accuracy fix is too
+      // noisy to decide whether someone crashed.
+      if (
+        speed != null &&
+        fixUsableForRule(fix) &&
+        (lastRuleTRef.current == null || fix.t > lastRuleTRef.current)
+      ) {
+        lastRuleTRef.current = fix.t;
+        recordTrigger(detectorRef.current.onGps(fix.speedKmh, fix.t, rx));
+      }
     };
 
     const listeners = [];
@@ -210,6 +281,10 @@ export function useTripRecorder() {
     const uiTimer = setInterval(() => {
       const s = statsRef.current;
       const nowT = Date.now();
+      // A hard-braking candidate expires on time, not on the next GPS fix, so
+      // ask the detector here or the event would be lost.
+      const polled = detectorRef.current.poll(nowT);
+      if (polled) recordTrigger(polled);
       s.hz = NativeTripLogger
         ? s.nativeHz ?? 0
         : s.hzCount / Math.max(1, (nowT - s.hzStart) / 1000);
@@ -217,15 +292,21 @@ export function useTripRecorder() {
       s.hzStart = nowT;
       const t = tripRef.current;
       const elapsedMs = nowT - t.startedAt;
+      const lastFix = lastFixRef.current;
+      const speedTrusted = lastFix ? fixUsableForRule(lastFix) : false;
       setLive({
         elapsedMs,
         km: s.distanceM / 1000,
-        speedKmh: lastFixRef.current?.speedKmh ?? null,
-        accuracy: lastFixRef.current?.accuracy ?? null,
+        speedKmh: speedTrusted ? lastFix?.speedKmh ?? null : null,
+        speedUnreliable: !!lastFix && !speedTrusted,
+        accuracy: lastFix?.accuracy ?? null,
         hz: s.hz,
         peakG: s.peakG,
+        currentG: s.currentG,
         triggers: t.triggers,
-        coverage: elapsedMs > 0 ? Math.max(0, 1 - s.gapMs / elapsedMs) : 1,
+        fixCount: s.fixCount,
+        // No samples is not coverage — it is missing data.
+        coverage: s.samples === 0 || elapsedMs <= 0 ? null : Math.max(0, 1 - s.gapMs / elapsedMs),
       });
     }, 1_000);
 
@@ -245,9 +326,11 @@ export function useTripRecorder() {
   const resume = useCallback(async (saved) => {
     setError(null);
     if (tripRef.current) return;
-    const serviceRunning = NativeTripLogger
-      ? await NativeTripLogger.status().then((s) => s.running).catch(() => false)
-      : false;
+    const status = NativeTripLogger
+      ? await NativeTripLogger.status().catch(() => null)
+      : null;
+    const serviceRunning = !!status?.running;
+    if (status) setServiceAlerts(!!status.alerts);
     if (!NativeTripLogger && (await ensureMotionPermission()) !== 'granted') {
       setError('Motion sensor permission is needed to log a trip.');
       return;
@@ -276,6 +359,15 @@ export function useTripRecorder() {
 
   /** Closes a trip that cannot be resumed, keeping the data saved so far. */
   const finishSaved = useCallback(async (saved) => {
+    // Ending an interrupted trip must also end the service, or it keeps
+    // sensing and watching for crashes with nothing on screen to show it.
+    if (NativeTripLogger) {
+      try {
+        await NativeTripLogger.stop();
+      } catch {
+        // Service already gone; still mark the trip closed.
+      }
+    }
     await saveTrip({ ...saved, endedAt: saved.lastSavedAt || saved.startedAt, closedAfterInterruption: true });
   }, []);
 
@@ -284,6 +376,8 @@ export function useTripRecorder() {
     if (NativeTripLogger) {
       try {
         await NativeTripLogger.start(serviceOptions(meta, getEmergencyContacts(), getMedicalId().name));
+        const st = await NativeTripLogger.status().catch(() => null);
+        if (st) setServiceAlerts(!!st.alerts);
       } catch (e) {
         setError(e?.message || 'Could not start background logging.');
         return;
@@ -347,9 +441,10 @@ export function useTripRecorder() {
     tripRef.current = null;
     setTrip(null);
     setLive(null);
+    setServiceAlerts(null);
   }, [flush, ingestNative]);
 
   useEffect(() => () => cleanupRef.current.forEach((fn) => fn()), []);
 
-  return { trip, live, screenAwake, error, start, stop, mark, resume, finishSaved };
+  return { trip, live, screenAwake, error, serviceAlerts, start, stop, mark, resume, finishSaved };
 }

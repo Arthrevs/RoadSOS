@@ -1,6 +1,7 @@
 package in.roadsos.fieldtest;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -11,14 +12,60 @@ import org.junit.Test;
 public class CrashRuleTest {
 
     @Test
-    public void suddenStopFromSustainedSpeedFires() {
+    public void speedCollapseWithoutImpactIsNotAnAlert() {
         CrashRule r = new CrashRule();
         assertNull(r.onGps(60, 0, 0));
         assertNull(r.onGps(60, 1000, 1000));
+        assertNull(r.onGps(2, 2000, 2000));
+    }
+
+    @Test
+    public void recordedAsHardBrakingOnceTheConfirmWindowPasses() {
+        CrashRule r = new CrashRule();
+        r.onGps(45, 0, 0);
+        r.onGps(45, 1000, 1000);
+        r.onGps(0, 3000, 3000);
+
+        CrashRule.Hit candidate = r.poll(6000);
+        assertNotNull(candidate);
+        assertEquals("hard_braking", candidate.trigger);
+        assertFalse(candidate.alert);
+        assertEquals(45, candidate.fromKmh, 0.001);
+    }
+
+    @Test
+    public void impactBeforeTheStopConfirmsTheCrash() {
+        CrashRule r = new CrashRule();
+        r.onGps(60, 0, 0);
+        r.onGps(60, 1000, 1000);
+        r.onAccel(5.0, 1500);
         CrashRule.Hit hit = r.onGps(2, 2000, 2000);
         assertNotNull(hit);
-        assertEquals("gps_velocity", hit.trigger);
-        assertEquals(60, hit.fromKmh, 0.001);
+        assertEquals("gps+accel", hit.trigger);
+        assertTrue(hit.alert);
+    }
+
+    @Test
+    public void impactAfterTheStopConfirmsWithinThreeSeconds() {
+        CrashRule r = new CrashRule();
+        r.onGps(60, 0, 0);
+        r.onGps(60, 1000, 1000);
+        assertNull(r.onGps(2, 2000, 2000));
+        CrashRule.Hit hit = r.onAccel(6.0, 2600);
+        assertNotNull(hit);
+        assertEquals("gps+accel", hit.trigger);
+    }
+
+    @Test
+    public void impactTooLateDoesNotConfirm() {
+        CrashRule r = new CrashRule();
+        r.onGps(60, 0, 0);
+        r.onGps(60, 1000, 1000);
+        r.onGps(2, 2000, 2000);
+        // 3.5 s later: outside the 3 s confirmation window, so this is only a
+        // hard-braking record if anything, never an alert.
+        CrashRule.Hit hit = r.onAccel(9.0, 5500);
+        assertTrue(hit == null || !hit.alert);
     }
 
     @Test
@@ -45,19 +92,19 @@ public class CrashRuleTest {
     }
 
     @Test
-    public void accelerometerAloneNeverFires() {
+    public void twoSeparatedFastFixesAreNotSustainedSpeed() {
         CrashRule r = new CrashRule();
-        assertNull(r.onAccel(8.0, 1000));
+        r.onGps(45, 0, 0);
+        r.onGps(0, 2000, 2000);
+        r.onGps(0, 4000, 4000);
+        r.onGps(45, 5000, 5000);
+        assertNull(r.onGps(0, 6000, 6000));
     }
 
     @Test
-    public void spikeBeforeStopUpgradesTrigger() {
+    public void accelerometerAloneNeverFires() {
         CrashRule r = new CrashRule();
-        r.onGps(60, 0, 0);
-        r.onGps(60, 1000, 1000);
-        r.onAccel(5.0, 2500);
-        CrashRule.Hit hit = r.onGps(2, 3000, 3000);
-        assertEquals("gps+accel", hit.trigger);
+        assertNull(r.onAccel(8.0, 1000));
     }
 
     @Test
@@ -65,10 +112,13 @@ public class CrashRuleTest {
         CrashRule r = new CrashRule();
         r.onGps(60, 0, 0);
         r.onGps(60, 1000, 1000);
-        assertNotNull(r.onGps(2, 2000, 2000));
+        r.onAccel(5.0, 2500);
+        assertNotNull(r.onGps(2, 3000, 3000));
+
         r.onGps(60, 4000, 4000);
         r.onGps(60, 5000, 5000);
-        assertNull(r.onGps(2, 6000, 6000));
+        r.onAccel(5.0, 6500);
+        assertNull(r.onGps(2, 7000, 7000));
     }
 
     @Test

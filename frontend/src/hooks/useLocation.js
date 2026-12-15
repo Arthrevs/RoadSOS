@@ -17,13 +17,14 @@ const CRASH_SPEED_FROM_KMH  = 40;    // must have been at sustained highway spee
 const CRASH_SPEED_TO_KMH    = 5;     // ...then collapse to a near-standstill
 const CRASH_DROP_MAX_MS     = 2_500; // the high→low collapse must happen this fast (rules out normal braking)
 const MIN_SUSTAINED_SAMPLES = 2;     // ≥this many high-speed fixes (rules out single GPS glitches)
+const MAX_FAST_GAP_MS       = 2_000; // fast fixes must be contiguous, not two isolated readings
 
 // ─── Accelerometer crash detection ──────────────────────────────────────────
-// Accelerometer is a CONFIRMATION signal only — it never fires alone.
-// Reason: a thrown or dropped phone easily hits 3.5 G, creating false alarms.
-// We only use the accel spike to confirm what GPS velocity already suspects.
+// The accelerometer is REQUIRED, not optional. A speed collapse on its own is
+// only recorded as possible hard braking: 45→0 km/h in 2.5 s is ~0.5 g, which
+// any rider does to avoid a hazard. Only an impact spike turns it into an alert.
 const CRASH_G_THRESHOLD  = 3.5;   // G-force that counts as a spike
-const ACCEL_CONFIRM_MS   = 4_000; // accel must agree with GPS within this window
+const ACCEL_CONFIRM_MS   = 3_000; // accel must agree with GPS within this window
 const CRASH_COOLDOWN_MS  = 12_000;
 
 function mpsToKmh(mps) { return mps * 3.6; }
@@ -325,21 +326,27 @@ export function useLocation({ onCrashDetected } = {}) {
     const fast = recent.filter(e => e.speedKmh >= CRASH_SPEED_FROM_KMH);
     if (fast.length < MIN_SUSTAINED_SAMPLES) return;
 
+    // Sustained means contiguous: two isolated 45 km/h fixes with a gap are not
+    // a sustained speed, they are two GPS readings.
+    for (let i = 1; i < fast.length; i += 1) {
+      if (fast[i].timestamp - fast[i - 1].timestamp > MAX_FAST_GAP_MS) return;
+    }
+
     // The drop from highway speed to standstill must be SUDDEN. A normal stop
     // (gentle deceleration over several seconds) is rejected here.
     const lastFast = fast[fast.length - 1];
     if (newest.timestamp - lastFast.timestamp > CRASH_DROP_MAX_MS) return;
 
-    // Sudden collapse from sustained highway speed → likely crash.
+    // Sudden collapse from sustained speed: a candidate, not an alert.
     speedHistoryRef.current = [];
     gpsCollapseTimeRef.current = Date.now();
 
     const accelTime = accelSpikeTimeRef.current;
     if (accelTime && (Date.now() - accelTime) <= ACCEL_CONFIRM_MS) {
       fireCrash('gps+accel');   // both signals agree → high confidence
-    } else {
-      fireCrash('gps_velocity'); // sustained-speed sudden stop, no accel → still alert
     }
+    // No impact evidence: this is consistent with hard braking, so we stay
+    // silent. The accelerometer handler escalates if a spike arrives in time.
   }, [fireCrash]);
 
   // ─── Accelerometer G-force check ────────────────────────────────────────
