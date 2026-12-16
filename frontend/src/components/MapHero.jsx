@@ -504,9 +504,11 @@ export default function MapHero({
                 <span className="mh-dock-kicker">{t('dock.nearest', { count: dockContacts.length })}</span>
                 <a href="#nearby-services" className="mh-dock-seeall">{t('dock.see_all')} ↗</a>
               </div>
-              {dockContacts.map((c, i) => (
-                <MiniContact key={c.id || i} contact={c} last={i === dockContacts.length - 1} />
-              ))}
+              <div className="mh-dock-scroll">
+                {dockContacts.map((c, i) => (
+                  <MiniContact key={c.id || i} contact={c} last={i === dockContacts.length - 1} />
+                ))}
+              </div>
             </div>
           )}
         </div>

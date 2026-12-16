@@ -156,11 +156,52 @@
 }
 
 /* ── dock: nearest contact ──────────────────────────────────────────────── */
+/* dock: flat cards, capped height so the map stays visible above them. */
+.app.has-map-hero .map-hero-dock {
+  padding-top: 0 !important;
+  background: transparent !important;
+}
+
+.app.has-map-hero .dock-interactive-zone {
+  padding-bottom: max(10px, env(safe-area-inset-bottom, 10px)) !important;
+}
+
+.app.has-map-hero .map-hero-dock .mh-dock-card {
+  margin-top: 8px !important;
+}
+
 .app.has-map-hero .mh-dock-card {
   border-radius: var(--ft-radius) !important;
   background: var(--ft-panel) !important;
   border: 1px solid var(--ft-line) !important;
   box-shadow: none !important;
+  overflow: hidden !important;
+}
+
+.app.has-map-hero .mh-dock-header {
+  padding: 8px 12px 5px !important;
+  border-bottom: 1px solid var(--ft-line);
+}
+
+/* Only the quick-call rows scroll. Keeping this window to ~2 rows stops a
+   full dock (hospital + towing + puncture + showroom) from covering the map. */
+.app.has-map-hero .mh-dock-scroll {
+  max-height: min(136px, 23svh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: thin;
+  scrollbar-color: var(--ft-line) transparent;
+}
+
+.app.has-map-hero .mh-dock-scroll::-webkit-scrollbar {
+  width: 4px;
+}
+
+.app.has-map-hero .mh-dock-scroll::-webkit-scrollbar-thumb {
+  background: var(--ft-line);
+  border-radius: 4px;
 }
 
 .app.has-map-hero .mh-dock-kicker {
@@ -179,27 +220,63 @@
 
 .app.has-map-hero .mh-row {
   border-bottom-color: var(--ft-line) !important;
+  border-radius: 0 !important;
 }
 
 .app.has-map-hero .mh-row-accent {
   display: none !important;
 }
 
+/* Compact two-line row: name + distance, then category + phone + Call. */
+.app.has-map-hero .mh-row-body {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "top top top"
+    "type num call";
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 4px;
+  padding: 7px 12px !important;
+}
+
+.app.has-map-hero .mh-row-top {
+  grid-area: top;
+  align-items: center;
+  margin-bottom: 0 !important;
+}
+
 .app.has-map-hero .mh-row-name {
   color: var(--ft-text) !important;
   font-weight: 700 !important;
+  font-size: 13px !important;
 }
 
 .app.has-map-hero .mh-row-type {
+  grid-area: type;
+  margin-bottom: 0 !important;
   color: var(--ft-muted) !important;
-  font-size: 12px !important;
+  font-size: 11px !important;
+  line-height: 1.2 !important;
   letter-spacing: 0 !important;
   text-transform: none !important;
+  white-space: nowrap;
+}
+
+.app.has-map-hero .mh-row-num-line {
+  display: contents;
 }
 
 .app.has-map-hero .mh-row-num {
+  grid-area: num;
+  align-self: center;
   color: var(--ft-text) !important;
+  font-size: 13px !important;
   letter-spacing: 0 !important;
+  line-height: 1.2 !important;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .app.has-map-hero .mh-dist-pill {
@@ -207,11 +284,17 @@
   background: transparent !important;
   border: 1px solid var(--ft-line) !important;
   color: var(--ft-muted) !important;
-  font-size: 12px !important;
+  font-size: 11px !important;
   letter-spacing: 0 !important;
+  padding: 2px 8px !important;
 }
 
 .app.has-map-hero .mh-call-chip {
+  grid-area: call;
+  align-self: center;
+  height: 30px !important;
+  padding: 0 12px !important;
+  font-size: 12px !important;
   border-radius: 8px !important;
   background: transparent !important;
   border: 1px solid var(--ft-line) !important;
