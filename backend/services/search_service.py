@@ -25,11 +25,13 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
 
 from fastapi import APIRouter, Depends, Query, Request
 
+from services import googleplaces_new_service as _google_new
+from services import googleplaces_service as _google_legacy
 from services.geocoder import reverse_geocode
-from services.googleplaces_service import enrich_missing_phones, search_nearby_places
 from services.health_service import record_search
 from services.nominatim_places import fetch_nominatim
 from services.olamaps_service import ola_maps_configured
@@ -38,6 +40,16 @@ from services.overpass_service import build_and_fetch_query
 from services.phone_utils import phones_match
 from services.photon_service import fetch_photon
 from services.rate_limiter import get_client_ip, search_limiter
+
+# Google Places adapter selection. Default is the Places API (New) key; once
+# the legacy paid key is active, set GOOGLE_PLACES_API_MODE=legacy to switch
+# back without touching code. Both adapters expose the same two functions.
+if os.getenv("GOOGLE_PLACES_API_MODE", "new").strip().lower() == "legacy":
+    search_nearby_places = _google_legacy.search_nearby_places
+    enrich_missing_phones = _google_legacy.enrich_missing_phones
+else:
+    search_nearby_places = _google_new.search_nearby_places
+    enrich_missing_phones = _google_new.enrich_missing_phones
 
 logger = logging.getLogger(__name__)
 

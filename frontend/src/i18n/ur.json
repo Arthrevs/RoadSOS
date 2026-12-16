@@ -389,5 +389,9 @@
   "card.cannot_treat": "شدید چوٹ کا علاج نہیں کر سکتا",
   "card.capability_unknown": "علاج کی صلاحیت کی تصدیق نہیں",
   "card.checked_on": "جانچا گیا",
-  "crash.sms_auto_sent": "{{total}} میں سے {{sent}} رابطوں کو SMS خود بخود بھیجا گیا"
+  "crash.sms_auto_sent": "{{total}} میں سے {{sent}} رابطوں کو SMS خود بخود بھیجا گیا",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

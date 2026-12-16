@@ -389,5 +389,9 @@
   "card.cannot_treat": "गोब्राब सावखौ फाहामनो हाया",
   "card.capability_unknown": "फाहामनाय गोहोआव थार खालामजायाखै",
   "card.checked_on": "नायनानाय जादों",
-  "crash.sms_auto_sent": "{{total}} नि गेजेरजों {{sent}} आव SMS गावनो दैथाय हरबाय"
+  "crash.sms_auto_sent": "{{total}} नि गेजेरजों {{sent}} आव SMS गावनो दैथाय हरबाय",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

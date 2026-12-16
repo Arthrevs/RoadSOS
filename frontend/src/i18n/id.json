@@ -389,5 +389,9 @@
   "card.cannot_treat": "Tidak dapat menangani cedera serius",
   "card.capability_unknown": "Kemampuan perawatan belum dikonfirmasi",
   "card.checked_on": "diperiksa",
-  "crash.sms_auto_sent": "SMS terkirim otomatis ke {{sent}} dari {{total}} kontak"
+  "crash.sms_auto_sent": "SMS terkirim otomatis ke {{sent}} dari {{total}} kontak",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

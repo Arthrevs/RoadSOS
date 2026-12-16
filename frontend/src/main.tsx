@@ -1,30 +1,58 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
 import './i18n';
 import './style.css';
 import './final-design.css';
+import './functional-theme.css';
+import './route.css';
 
 // The field-test logger opens at /log or #log. The test APK (built with
 // `vite build --mode apk`) opens it by default and reaches the main app at #app.
-// It is loaded only when used.
+// Both views can switch back and forth through those hashes. It is loaded only
+// when used.
 const TripLogger = React.lazy(() => import('./components/TripLogger'));
-const isLoggerRoute =
-  window.location.pathname === '/log' ||
-  window.location.hash === '#log' ||
-  (import.meta.env.MODE === 'apk' && window.location.hash !== '#app');
+
+function isLoggerHash(hash: string): boolean {
+  if (hash === '#log') return true;
+  if (hash === '#app') return false;
+  return import.meta.env.MODE === 'apk' && (hash === '' || hash === '#');
+}
+
+function isLoggerRoute(): boolean {
+  return window.location.pathname === '/log' || isLoggerHash(window.location.hash);
+}
+
+function Root() {
+  const [isLogger, setIsLogger] = useState(isLoggerRoute);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      const hash = window.location.hash;
+      // Ignore in-page anchors such as #nearby-services; only the two view
+      // hashes and returning to the empty hash (Android back) swap screens.
+      if (hash === '#log' || hash === '#app' || hash === '' || hash === '#') {
+        setIsLogger(isLoggerRoute());
+      }
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
+  return isLogger ? (
+    <React.Suspense fallback={null}>
+      <TripLogger />
+    </React.Suspense>
+  ) : (
+    <App />
+  );
+}
 
 ReactDOM.createRoot(document.getElementById('app')!).render(
   <React.StrictMode>
     <ErrorBoundary>
-      {isLoggerRoute ? (
-        <React.Suspense fallback={null}>
-          <TripLogger />
-        </React.Suspense>
-      ) : (
-        <App />
-      )}
+      <Root />
     </ErrorBoundary>
   </React.StrictMode>
 );

@@ -389,5 +389,9 @@
   "card.cannot_treat": "รักษาการบาดเจ็บสาหัสไม่ได้",
   "card.capability_unknown": "ยังไม่ยืนยันความสามารถในการรักษา",
   "card.checked_on": "ตรวจสอบแล้ว",
-  "crash.sms_auto_sent": "ส่ง SMS อัตโนมัติถึง {{sent}} จาก {{total}} รายชื่อแล้ว"
+  "crash.sms_auto_sent": "ส่ง SMS อัตโนมัติถึง {{sent}} จาก {{total}} รายชื่อแล้ว",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

@@ -306,8 +306,11 @@ export default function TripLogger() {
         {!trip && (
           <button
             onClick={() => {
-              window.location.hash = '#app';
-              window.location.reload();
+              if (window.location.pathname === '/log') {
+                window.location.assign('/');
+              } else {
+                window.location.hash = '#app';
+              }
             }}
           >
             Open RoadSOS app

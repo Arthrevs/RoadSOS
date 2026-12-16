@@ -389,5 +389,9 @@
   "card.cannot_treat": "Kan ernstig letsel niet behandelen",
   "card.capability_unknown": "Behandelcapaciteit niet bevestigd",
   "card.checked_on": "gecontroleerd",
-  "crash.sms_auto_sent": "Sms automatisch verstuurd naar {{sent}} van {{total}} contacten"
+  "crash.sms_auto_sent": "Sms automatisch verstuurd naar {{sent}} van {{total}} contacten",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

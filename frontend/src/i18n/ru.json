@@ -389,5 +389,9 @@
   "card.cannot_treat": "Не может лечить тяжёлые травмы",
   "card.capability_unknown": "Возможность лечения не подтверждена",
   "card.checked_on": "проверено",
-  "crash.sms_auto_sent": "SMS автоматически отправлено {{sent}} из {{total}} контактов"
+  "crash.sms_auto_sent": "SMS автоматически отправлено {{sent}} из {{total}} контактов",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

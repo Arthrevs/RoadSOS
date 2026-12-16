@@ -31,6 +31,7 @@ from middleware import (
 from services.dispatch_service import dispatch_router
 from services.health_service import VERSION, google_places_configured, health_router
 from services.offline_service import offline_router, validate_seed_on_startup
+from services.route_service import route_router
 from services.search_service import search_router
 from services.tracking_service import tracking_router
 from services.triage_service import triage_router
@@ -120,6 +121,7 @@ app.include_router(triage_router, tags=["AI Triage"])
 app.include_router(dispatch_router, tags=["Dispatch"])
 app.include_router(offline_router, tags=["Offline"])
 app.include_router(tracking_router, tags=["Tracking"])
+app.include_router(route_router, tags=["Routing"])
 
 
 @app.get("/", summary="Service index", tags=["Observability"])
@@ -136,5 +138,6 @@ def root():
             "/dispatch-summary",
             "/offline-pack",
             "/track",
+            "/route",
         ],
     }

@@ -389,5 +389,9 @@
   "card.cannot_treat": "Tidak boleh merawat kecederaan serius",
   "card.capability_unknown": "Keupayaan rawatan belum disahkan",
   "card.checked_on": "disemak",
-  "crash.sms_auto_sent": "SMS dihantar secara automatik kepada {{sent}} daripada {{total}} kenalan"
+  "crash.sms_auto_sent": "SMS dihantar secara automatik kepada {{sent}} daripada {{total}} kenalan",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

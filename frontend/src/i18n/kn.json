@@ -389,5 +389,9 @@
   "card.cannot_treat": "ಗಂಭೀರ ಗಾಯಕ್ಕೆ ಚಿಕಿತ್ಸೆ ನೀಡಲಾಗದು",
   "card.capability_unknown": "ಚಿಕಿತ್ಸಾ ಸಾಮರ್ಥ್ಯ ದೃಢಪಟ್ಟಿಲ್ಲ",
   "card.checked_on": "ಪರಿಶೀಲಿಸಲಾಗಿದೆ",
-  "crash.sms_auto_sent": "{{total}} ಸಂಪರ್ಕಗಳಲ್ಲಿ {{sent}} ಮಂದಿಗೆ SMS ತಾನಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ"
+  "crash.sms_auto_sent": "{{total}} ಸಂಪರ್ಕಗಳಲ್ಲಿ {{sent}} ಮಂದಿಗೆ SMS ತಾನಾಗಿ ಕಳುಹಿಸಲಾಗಿದೆ",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

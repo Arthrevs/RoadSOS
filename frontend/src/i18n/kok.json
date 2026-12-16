@@ -389,5 +389,9 @@
   "card.cannot_treat": "गंभीर जखमेचेर उपचार करूंक शकना",
   "card.capability_unknown": "उपचार क्षमताय निश्चीत ना",
   "card.checked_on": "तपासलें",
-  "crash.sms_auto_sent": "{{total}} पैकी {{sent}} संपर्कांक SMS आपसूक धाडलो"
+  "crash.sms_auto_sent": "{{total}} पैकी {{sent}} संपर्कांक SMS आपसूक धाडलो",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

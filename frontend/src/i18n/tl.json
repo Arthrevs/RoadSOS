@@ -389,5 +389,9 @@
   "card.cannot_treat": "Hindi kayang gamutin ang malubhang pinsala",
   "card.capability_unknown": "Hindi pa kumpirmado ang kakayahang manggamot",
   "card.checked_on": "nasuri",
-  "crash.sms_auto_sent": "Awtomatikong naipadala ang SMS sa {{sent}} sa {{total}} contact"
+  "crash.sms_auto_sent": "Awtomatikong naipadala ang SMS sa {{sent}} sa {{total}} contact",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

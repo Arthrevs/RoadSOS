@@ -389,5 +389,9 @@
   "card.cannot_treat": "गम्भीरव्रणस्य चिकित्सां कर्तुं न शक्नोति",
   "card.capability_unknown": "चिकित्साक्षमता न निश्चिता",
   "card.checked_on": "परीक्षितम्",
-  "crash.sms_auto_sent": "{{total}} मध्ये {{sent}} सम्पर्केभ्यः SMS स्वयमेव प्रेषितम्"
+  "crash.sms_auto_sent": "{{total}} मध्ये {{sent}} सम्पर्केभ्यः SMS स्वयमेव प्रेषितम्",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

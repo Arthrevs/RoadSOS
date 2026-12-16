@@ -389,5 +389,9 @@
   "card.cannot_treat": "கடுமையான காயத்திற்கு சிகிச்சை அளிக்க முடியாது",
   "card.capability_unknown": "சிகிச்சை திறன் உறுதிப்படுத்தப்படவில்லை",
   "card.checked_on": "சரிபார்க்கப்பட்டது",
-  "crash.sms_auto_sent": "{{total}} தொடர்புகளில் {{sent}} பேருக்கு SMS தானாக அனுப்பப்பட்டது"
+  "crash.sms_auto_sent": "{{total}} தொடர்புகளில் {{sent}} பேருக்கு SMS தானாக அனுப்பப்பட்டது",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

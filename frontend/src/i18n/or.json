@@ -389,5 +389,9 @@
   "card.cannot_treat": "ଗୁରୁତର ଆଘାତର ଚିକିତ୍ସା କରିପାରିବ ନାହିଁ",
   "card.capability_unknown": "ଚିକିତ୍ସା କ୍ଷମତା ନିଶ୍ଚିତ ନୁହେଁ",
   "card.checked_on": "ଯାଞ୍ଚ ହୋଇଛି",
-  "crash.sms_auto_sent": "{{total}} ମଧ୍ୟରୁ {{sent}} ଯୋଗାଯୋଗକୁ SMS ଆପେ ଆପେ ପଠାଗଲା"
+  "crash.sms_auto_sent": "{{total}} ମଧ୍ୟରୁ {{sent}} ଯୋଗାଯୋଗକୁ SMS ଆପେ ଆପେ ପଠାଗଲା",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

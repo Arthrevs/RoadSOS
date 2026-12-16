@@ -389,5 +389,9 @@
   "card.cannot_treat": "Δεν μπορεί να αντιμετωπίσει σοβαρό τραυματισμό",
   "card.capability_unknown": "Η ικανότητα θεραπείας δεν έχει επιβεβαιωθεί",
   "card.checked_on": "ελέγχθηκε",
-  "crash.sms_auto_sent": "Το SMS στάλθηκε αυτόματα σε {{sent}} από {{total}} επαφές"
+  "crash.sms_auto_sent": "Το SMS στάλθηκε αυτόματα σε {{sent}} από {{total}} επαφές",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

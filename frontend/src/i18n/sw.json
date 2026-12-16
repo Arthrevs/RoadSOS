@@ -389,5 +389,9 @@
   "card.cannot_treat": "Haiwezi kutibu jeraha kubwa",
   "card.capability_unknown": "Uwezo wa matibabu haujathibitishwa",
   "card.checked_on": "imekaguliwa",
-  "crash.sms_auto_sent": "SMS imetumwa kiotomatiki kwa {{sent}} kati ya {{total}} wawasiliani"
+  "crash.sms_auto_sent": "SMS imetumwa kiotomatiki kwa {{sent}} kati ya {{total}} wawasiliani",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

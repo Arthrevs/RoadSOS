@@ -389,5 +389,9 @@
   "card.cannot_treat": "중상 치료 불가",
   "card.capability_unknown": "치료 능력 미확인",
   "card.checked_on": "확인일",
-  "crash.sms_auto_sent": "연락처 {{total}}명 중 {{sent}}명에게 SMS 자동 전송됨"
+  "crash.sms_auto_sent": "연락처 {{total}}명 중 {{sent}}명에게 SMS 자동 전송됨",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

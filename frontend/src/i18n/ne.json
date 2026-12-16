@@ -389,5 +389,9 @@
   "card.cannot_treat": "गम्भीर चोटको उपचार गर्न सक्दैन",
   "card.capability_unknown": "उपचार क्षमता पुष्टि भएको छैन",
   "card.checked_on": "जाँच गरिएको",
-  "crash.sms_auto_sent": "{{total}} मध्ये {{sent}} सम्पर्कलाई SMS आफैं पठाइयो"
+  "crash.sms_auto_sent": "{{total}} मध्ये {{sent}} सम्पर्कलाई SMS आफैं पठाइयो",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

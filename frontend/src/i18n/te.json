@@ -389,5 +389,9 @@
   "card.cannot_treat": "తీవ్రమైన గాయానికి చికిత్స చేయలేదు",
   "card.capability_unknown": "చికిత్స సామర్థ్యం నిర్ధారించబడలేదు",
   "card.checked_on": "తనిఖీ చేయబడింది",
-  "crash.sms_auto_sent": "{{total}} పరిచయాలలో {{sent}} మందికి SMS ఆటోమేటిక్‌గా పంపబడింది"
+  "crash.sms_auto_sent": "{{total}} పరిచయాలలో {{sent}} మందికి SMS ఆటోమేటిక్‌గా పంపబడింది",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

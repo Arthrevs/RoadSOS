@@ -389,5 +389,9 @@
   "card.cannot_treat": "ᱦᱟᱹᱦᱟᱲᱟ ᱦᱟᱥᱟ ᱨᱮᱭᱟᱜ ᱨᱟᱱ ᱵᱟᱭ ᱫᱟᱲᱮᱭᱟᱜᱼᱟ",
   "card.capability_unknown": "ᱨᱟᱱ ᱫᱟᱲᱮ ᱥᱟᱹᱨᱤ ᱵᱟᱝ ᱦᱩᱭ ᱟᱠᱟᱱᱟ",
   "card.checked_on": "ᱧᱮᱞ ᱟᱠᱟᱱᱟ",
-  "crash.sms_auto_sent": "{{total}} ᱠᱷᱚᱱ {{sent}} ᱡᱚᱱ ᱴᱷᱮᱱ SMS ᱟᱡ ᱛᱮ ᱠᱩᱞ ᱮᱱᱟ"
+  "crash.sms_auto_sent": "{{total}} ᱠᱷᱚᱱ {{sent}} ᱡᱚᱱ ᱴᱷᱮᱱ SMS ᱟᱡ ᱛᱮ ᱠᱩᱞ ᱮᱱᱟ",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

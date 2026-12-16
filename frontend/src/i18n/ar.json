@@ -389,5 +389,9 @@
   "card.cannot_treat": "لا يمكنه علاج الإصابات الخطيرة",
   "card.capability_unknown": "القدرة على العلاج غير مؤكدة",
   "card.checked_on": "تم التحقق",
-  "crash.sms_auto_sent": "أُرسلت رسالة SMS تلقائيًا إلى {{sent}} من {{total}} جهات اتصال"
+  "crash.sms_auto_sent": "أُرسلت رسالة SMS تلقائيًا إلى {{sent}} من {{total}} جهات اتصال",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

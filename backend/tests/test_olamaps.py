@@ -93,3 +93,59 @@ async def test_driving_distance_returns_none_on_failure(monkeypatch):
 async def test_driving_distance_none_without_a_key(monkeypatch):
     monkeypatch.delenv("OLA_MAPS_API_KEY", raising=False)
     assert await ola.driving_distance(1, 2, 3, 4) is None
+
+
+def test_decodes_google_encoded_polyline():
+    # Google's reference example polyline.
+    coords = ola._decode_polyline("_p~iF~ps|U_ulLnnqC_mqNvxq`@")
+    assert len(coords) == 3
+    assert coords[0] == pytest.approx([38.5, -120.2])
+    assert coords[1] == pytest.approx([40.7, -120.95])
+    assert coords[2] == pytest.approx([43.252, -126.453])
+
+
+@pytest.mark.asyncio
+async def test_directions_posts_and_parses_road_route(monkeypatch):
+    monkeypatch.setenv("OLA_MAPS_API_KEY", "test-key")
+    captured = {}
+
+    async def fake_request(path, params, method="GET"):
+        captured["path"] = path
+        captured["method"] = method
+        captured["params"] = params
+        return {
+            "routes": [
+                {
+                    "overview_polyline": "_p~iF~ps|U_ulLnnqC_mqNvxq`@",
+                    "legs": [{"distance": 7127, "duration": 1295}],
+                }
+            ]
+        }
+
+    monkeypatch.setattr(ola, "_request_json", fake_request)
+
+    route = await ola.directions(12.9716, 77.5946, 12.9352, 77.6245)
+    assert captured["path"] == ola.DIRECTIONS_PATH
+    assert captured["method"] == "POST"
+    assert captured["params"]["origin"] == "12.9716,77.5946"
+    assert captured["params"]["destination"] == "12.9352,77.6245"
+    assert route["distance_m"] == 7127
+    assert route["duration_s"] == 1295
+    assert len(route["polyline"]) == 3
+
+
+@pytest.mark.asyncio
+async def test_directions_returns_none_on_failure(monkeypatch):
+    monkeypatch.setenv("OLA_MAPS_API_KEY", "test-key")
+
+    async def fake_request(path, params, method="GET"):
+        raise RuntimeError("directions down")
+
+    monkeypatch.setattr(ola, "_request_json", fake_request)
+    assert await ola.directions(1, 2, 3, 4) is None
+
+
+@pytest.mark.asyncio
+async def test_directions_none_without_a_key(monkeypatch):
+    monkeypatch.delenv("OLA_MAPS_API_KEY", raising=False)
+    assert await ola.directions(1, 2, 3, 4) is None

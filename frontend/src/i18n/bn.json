@@ -389,5 +389,9 @@
   "card.cannot_treat": "গুরুতর আঘাতের চিকিৎসা করতে পারে না",
   "card.capability_unknown": "চিকিৎসার সক্ষমতা নিশ্চিত নয়",
   "card.checked_on": "যাচাই করা হয়েছে",
-  "crash.sms_auto_sent": "{{total}} জনের মধ্যে {{sent}} জন পরিচিতিকে SMS নিজে থেকে পাঠানো হয়েছে"
+  "crash.sms_auto_sent": "{{total}} জনের মধ্যে {{sent}} জন পরিচিতিকে SMS নিজে থেকে পাঠানো হয়েছে",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }
