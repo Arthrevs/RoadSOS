@@ -1,5 +1,7 @@
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, useMapEvents } from 'react-leaflet';
+import { useTranslation } from 'react-i18next';
+import { Loader2, Navigation, X } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import ContactCard from './ContactCard';
@@ -21,327 +23,50 @@ import ContactCard from './ContactCard';
  *   - zoom: initial zoom level (default 15 = neighbourhood)
  */
 
-// Tone palette matches MapHero
-const TONES = {
-  red: '#EF4444',
-  blue: '#3B82F6',
-  teal: '#14B8A6',
-  purple: '#9333ea',
+// Minimal flat map markers. One neutral pin + a small Lucide-style glyph;
+// red only for medical (the emergency). No hand-drawn art, no emoji.
+const PIN_GLYPH = {
+  hospital: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  ambulance: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  police: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  fire: '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
+  towing: '<path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/>',
+  repair: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>',
+  showroom: '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
+  tyre: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/>',
 };
 
-const CAT_TONES = {
-  hospital: 'red',
-  ambulance: 'red',
-  police: 'blue',
-  fire: 'red',
-  towing: 'purple',
-  repair: 'purple',
-  showroom: 'purple',
-  tyre: 'purple',
-};
-
-const CAT_EMOJI = {
-  hospital: '🏥',
-  ambulance: '🚑',
-  police: '🛡️',
-  fire: '🔥',
-  towing: '🚛',
-  repair: '🔧',
-  showroom: '🚗',
-  tyre: '🛞',
-};
-
-const CAT_SVG = {
-  towing: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
-  <rect width="100%" height="100%" fill="#fafafa" rx="100" ry="100" />
-  <g>
-    <line x1="191" y1="305" x2="111" y2="130" stroke="black" stroke-width="34" stroke-linecap="round" />
-    <circle cx="111" cy="130" r="5" fill="#fafafa" />
-    <rect x="141" y="300" width="75" height="20" rx="6" ry="6" fill="black" />
-    <line x1="111" y1="130" x2="111" y2="230" stroke="black" stroke-width="3" />
-    <path d="M 111 230 L 111 254.8 A 15 15 0 1 1 100 250" stroke="black" stroke-width="6" stroke-linecap="round" fill="none" />
-  </g>
-  <path d="M 121 370 L 121 320 L 286 320 L 286 180 L 336 180 L 391 255 L 391 370 Z" fill="black" />
-  <path d="M 301 195 L 301 275 L 371 275 L 326 195 Z" fill="#fafafa" />
-  <circle cx="181" cy="370" r="38" fill="#fafafa" />
-  <circle cx="326" cy="370" r="38" fill="#fafafa" />
-  <circle cx="181" cy="370" r="28" fill="black" />
-  <circle cx="326" cy="370" r="32" fill="black" />
-</svg>`,
-  police: `<svg width="100%" viewBox="0 0 680 680" role="img" xmlns="http://www.w3.org/2000/svg">
-<defs>
-  <radialGradient id="bgCircle" cx="45%" cy="38%" r="60%">
-    <stop offset="0%" stop-color="#6db3d8"/>
-    <stop offset="100%" stop-color="#2e6a90"/>
-  </radialGradient>
-  <radialGradient id="shieldFill" cx="40%" cy="28%" r="70%">
-    <stop offset="0%" stop-color="#253f7a"/>
-    <stop offset="100%" stop-color="#0e1c45"/>
-  </radialGradient>
-  <radialGradient id="starFill" cx="35%" cy="28%" r="65%">
-    <stop offset="0%" stop-color="#f0c84a"/>
-    <stop offset="100%" stop-color="#b07e10"/>
-  </radialGradient>
-  <radialGradient id="rimFill" cx="45%" cy="25%" r="65%">
-    <stop offset="0%" stop-color="#b8d4e8"/>
-    <stop offset="100%" stop-color="#2a5570"/>
-  </radialGradient>
-</defs>
-
-<!-- Outer rim -->
-<circle cx="340" cy="340" r="315" fill="url(#rimFill)"/>
-<circle cx="340" cy="340" r="315" fill="none" stroke="#1a3a52" stroke-width="5"/>
-
-<!-- Blue circle background -->
-<circle cx="340" cy="340" r="298" fill="url(#bgCircle)"/>
-<circle cx="340" cy="340" r="298" fill="none" stroke="#1e4a66" stroke-width="4"/>
-<circle cx="340" cy="340" r="292" fill="none" stroke="#7ec0de" stroke-width="1.5" opacity="0.4"/>
-
-<!-- Shield shape -->
-<path d="M340,105 C390,105 460,128 492,152 L510,275 C510,385 428,455 340,500 C252,455 170,385 170,275 L188,152 C220,128 290,105 340,105 Z"
-      fill="#0a1428"/>
-<path d="M340,112 C388,112 456,134 487,157 L504,275 C504,382 424,450 340,494 C256,450 176,382 176,275 L193,157 C224,134 292,112 340,112 Z"
-      fill="url(#shieldFill)"/>
-
-<!-- Shield inner bevel line -->
-<path d="M340,124 C383,124 446,144 474,165 L490,275 C490,372 416,435 340,477 C264,435 190,372 190,275 L206,165 C234,144 297,124 340,124 Z"
-      fill="none" stroke="#3a5899" stroke-width="2" opacity="0.5"/>
-
-<!-- POLICE DEPT label bar -->
-<rect x="228" y="162" width="224" height="30" rx="4" fill="#0e1e50"/>
-<rect x="228" y="162" width="224" height="30" rx="4" fill="none" stroke="#3a60a0" stroke-width="1"/>
-<text x="340" y="183" font-family="Georgia, serif" font-size="13" font-weight="700" fill="#a0c0e8" text-anchor="middle" letter-spacing="3">POLICE DEPT</text>
-
-<!-- Star outer shadow -->
-<polygon points="340,218 364,292 442,292 380,336 404,410 340,366 276,410 300,336 238,292 316,292"
-         fill="#6a4800"/>
-
-<!-- Star main gold -->
-<polygon points="340,222 362,292 438,292 377,334 400,406 340,363 280,406 303,334 242,292 318,292"
-         fill="url(#starFill)"/>
-
-<!-- Star inner raised polygon -->
-<polygon points="340,238 358,294 412,294 369,322 385,376 340,348 295,376 311,322 268,294 322,294"
-         fill="#c89020"/>
-
-<!-- Star highlight top -->
-<polygon points="340,222 362,292 340,272 318,292" fill="#f8e888" opacity="0.3"/>
-</svg>`,
-  showroom: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500">
-
-  <!-- Pin outer shape -->
-  <path d="
-    M200,20
-    C100,20 30,90 30,190
-    C30,270 80,330 130,370
-    L200,480
-    L270,370
-    C320,330 370,270 370,190
-    C370,90 300,20 200,20
-    Z
-  " fill="#9333ea"/>
-
-  <!-- White circle cutout -->
-  <circle cx="200" cy="185" r="130" fill="#ffffff"/>
-
-  <!-- CART OUTLINES (Thin dark border) -->
-  <polygon points="105,95 245,95 220,185 130,185" fill="none" stroke="#0a1217" stroke-width="3" stroke-linejoin="round"/>
-  <path d="M 245,95 L 280,95 L 280,120" fill="none" stroke="#0a1217" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 115,215 L 255,215 A 15,15 0 0 0 255,185 L 240,185" fill="none" stroke="#0a1217" stroke-width="15" stroke-linecap="round"/>
-  <circle cx="140" cy="255" r="18.5" fill="#0a1217"/>
-  <circle cx="230" cy="255" r="18.5" fill="#0a1217"/>
-
-  <!-- CART FILLS (Blue color) -->
-  <polygon points="105,95 245,95 220,185 130,185" fill="#1c628a"/>
-  <path d="M 245,95 L 280,95 L 280,120" fill="none" stroke="#1c628a" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M 115,215 L 255,215 A 15,15 0 0 0 255,185 L 240,185" fill="none" stroke="#1c628a" stroke-width="12" stroke-linecap="round"/>
-  <circle cx="140" cy="255" r="17" fill="#1c628a"/>
-  <circle cx="230" cy="255" r="17" fill="#1c628a"/>
-
-</svg>`,
-  hospital: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500">
-  <!-- Pin outer shape -->
-  <path d="
-    M200,20
-    C100,20 30,90 30,190
-    C30,270 80,330 130,370
-    L200,480
-    L270,370
-    C320,330 370,270 370,190
-    C370,90 300,20 200,20
-    Z
-  " fill="#16a34a"/>
-  <!-- White circle cutout -->
-  <circle cx="200" cy="185" r="130" fill="#ffffff"/>
-  <!-- Medical Cross -->
-  <rect x="165" y="100" width="70" height="170" fill="#16a34a"/>
-  <rect x="115" y="150" width="170" height="70" fill="#16a34a"/>
-</svg>`,
-  ambulance: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500">
-  <!-- Pin outer shape -->
-  <path d="
-    M200,20
-    C100,20 30,90 30,190
-    C30,270 80,330 130,370
-    L200,480
-    L270,370
-    C320,330 370,270 370,190
-    C370,90 300,20 200,20
-    Z
-  " fill="#c92a2a"/>
-  <!-- White circle cutout -->
-  <circle cx="200" cy="185" r="130" fill="#ffffff"/>
-  <!-- Medical Cross -->
-  <rect x="165" y="100" width="70" height="170" fill="#c92a2a"/>
-  <rect x="115" y="150" width="170" height="70" fill="#c92a2a"/>
-</svg>`,
-  repair: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500">
-  <!-- Pin outer shape -->
-  <path d="
-    M200,20
-    C100,20 30,90 30,190
-    C30,270 80,330 130,370
-    L200,480
-    L270,370
-    C320,330 370,270 370,190
-    C370,90 300,20 200,20
-    Z
-  " fill="#9333ea"/>
-  <!-- White circle cutout -->
-  <circle cx="200" cy="185" r="130" fill="#ffffff"/>
-  
-  <!-- Wrench -->
-  <g transform="translate(200, 185) rotate(45) scale(1.15) translate(-200, -185)">
-    <!-- Outer Outline (Dark Silver) -->
-    <circle cx="200" cy="115" r="39" fill="#475569"/>
-    <circle cx="200" cy="255" r="39" fill="#475569"/>
-    <rect x="178" y="115" width="44" height="140" fill="#475569"/>
-    
-    <!-- Main Wrench (Silver) -->
-    <circle cx="200" cy="115" r="35" fill="#94a3b8"/>
-    <circle cx="200" cy="255" r="35" fill="#94a3b8"/>
-    <rect x="182" y="115" width="36" height="140" fill="#94a3b8"/>
-    
-    <!-- Inner Outline (Dark Silver) -->
-    <circle cx="200" cy="115" r="20" fill="#475569"/>
-    <rect x="180" y="66" width="40" height="49" fill="#475569"/>
-    <circle cx="200" cy="255" r="20" fill="#475569"/>
-    
-    <!-- White Cutouts -->
-    <circle cx="200" cy="115" r="16" fill="#ffffff"/>
-    <rect x="184" y="70" width="32" height="45" fill="#ffffff"/>
-    <circle cx="200" cy="255" r="16" fill="#ffffff"/>
-  </g>
-</svg>`,
-  fire: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500">
-  <!-- Pin outer shape -->
-  <path d="
-    M200,20
-    C100,20 30,90 30,190
-    C30,270 80,330 130,370
-    L200,480
-    L270,370
-    C320,330 370,270 370,190
-    C370,90 300,20 200,20
-    Z
-  " fill="#c92a2a"/>
-  <!-- White circle cutout -->
-  <circle cx="200" cy="185" r="130" fill="#ffffff"/>
-  
-  <!-- Outer Flame -->
-  <path d="M 200,250 
-           C 130,250 140,150 190,90 
-           C 190,110 200,130 210,140 
-           C 215,135 220,125 230,120 
-           C 250,160 270,250 200,250 Z" 
-        fill="#c92a2a"/>
-  <!-- Inner Cutout -->
-  <path d="M 200,240 
-           C 170,240 170,190 200,150 
-           C 230,190 230,240 200,240 Z" 
-        fill="#ffffff"/>
-</svg>`,
-
-  tyre: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 500">
-  <!-- Pin outer shape -->
-  <path d="M 200,480 L 75,258 A 145,145 0 1,1 325,258 Z" fill="#9333ea"/>
-  <!-- White circle cutout -->
-  <circle cx="200" cy="185" r="135" fill="#ffffff"/>
-  
-  <!-- Tire Outer Ring -->
-  <circle cx="200" cy="185" r="100" fill="#111827"/>
-  <circle cx="200" cy="185" r="105" fill="none" stroke="#111827" stroke-width="10" stroke-dasharray="14 10"/>
-  
-  <!-- Tire Inner White -->
-  <circle cx="200" cy="185" r="70" fill="#ffffff"/>
-  
-  <!-- 5 Spokes -->
-  <g stroke="#111827" stroke-width="10" stroke-linecap="round">
-    <line x1="200" y1="185" x2="200" y2="115" transform="rotate(0, 200, 185)"/>
-    <line x1="200" y1="185" x2="200" y2="115" transform="rotate(72, 200, 185)"/>
-    <line x1="200" y1="185" x2="200" y2="115" transform="rotate(144, 200, 185)"/>
-    <line x1="200" y1="185" x2="200" y2="115" transform="rotate(216, 200, 185)"/>
-    <line x1="200" y1="185" x2="200" y2="115" transform="rotate(288, 200, 185)"/>
-  </g>
-  <circle cx="200" cy="185" r="10" fill="#111827"/>
-</svg>`
-};
-
-/** Custom user-location divIcon — pulsing green dot with halo. */
+/** Standard blue "you are here" dot with a white ring; grey when GPS is stale. */
 function buildUserIcon(gpsLost) {
-  const color = gpsLost ? '#94A3B8' : '#22C55E';
   return L.divIcon({
     className: 'rs-user-marker',
-    html: `
-      <div class="rs-user-halo" style="background: radial-gradient(circle, ${color}55 0%, transparent 70%);"></div>
-      <div class="rs-user-pulse" style="background: ${color};"></div>
-      <div class="rs-user-dot" style="background: ${color}; box-shadow: 0 4px 12px ${color}aa;"></div>
-    `,
-    iconSize: [110, 110],
-    iconAnchor: [55, 55],
+    html: `<div class="rs-user-dot2${gpsLost ? ' is-lost' : ''}"></div>`,
+    iconSize: [16, 16],
+    iconAnchor: [8, 8],
   });
 }
 
-/** Custom service-pin divIcon — colored circle + emoji + name+km chip above. */
+/** Blue destination dot for a free map tap (markers use their own pin). */
+function buildDestinationIcon() {
+  return L.divIcon({
+    className: 'rs-dest-marker',
+    html: '<div class="rs-dest-pin"></div>',
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+  });
+}
+
+/** Flat service marker: neutral pin + small glyph; red only for medical. */
 function buildServiceIcon(contact) {
   const cat = (contact.category || 'repair').toLowerCase();
-  const tone = CAT_TONES[cat] || 'teal';
-  const color = TONES[tone];
-  const shortName = (contact.name || '').split(/[,·\-]/)[0].trim().substring(0, 16);
-  const km = typeof contact.distance === 'number' ? contact.distance.toFixed(1) : '?';
-
-  const svgContent = CAT_SVG[cat];
-  const emoji = CAT_EMOJI[cat] || '📍';
-  
-  let pinHtml;
-  if (cat === 'showroom' || cat === 'hospital' || cat === 'ambulance' || cat === 'repair' || cat === 'police' || cat === 'tyre' || cat === 'fire') {
-    // These categories have their own full pin shape SVGs, don't wrap them in the default colored circle
-    pinHtml = `<div style="width: 32px; height: 40px; margin: 0 auto; filter: drop-shadow(0 4px 8px rgba(0,0,0,0.3));">${svgContent}</div>`;
-  } else {
-    const innerHtml = svgContent 
-      ? `<div style="width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; border-radius: 50%; overflow: hidden;">${svgContent}</div>` 
-      : `<span>${emoji}</span>`;
-
-    pinHtml = `
-      <div class="rs-svc-pin" style="background: ${color}; box-shadow: 0 4px 14px ${color}aa;">
-        ${innerHtml}
-      </div>
-      <div class="rs-svc-point"></div>
-    `;
-  }
-
+  const glyph = PIN_GLYPH[cat] || PIN_GLYPH.repair;
+  const kind = cat === 'hospital' || cat === 'ambulance' ? 'medical' : cat === 'police' ? 'police' : 'service';
   return L.divIcon({
     className: 'rs-service-marker',
-    html: `
-      <div class="rs-svc-chip">
-        <span class="rs-svc-name">${shortName}</span>
-        <span class="rs-svc-km">${km}km</span>
-      </div>
-      ${pinHtml}
-    `,
-    iconSize: [60, 80],
-    iconAnchor: [30, 80],
-    popupAnchor: [0, -85],
+    html: `<div class="rs-pin rs-pin--${kind}"><svg viewBox="0 0 24 24" aria-hidden="true">${glyph}</svg></div>`,
+    iconSize: [24, 24],
+    iconAnchor: [12, 12],
+    popupAnchor: [0, -14],
   });
 }
 
@@ -422,12 +147,48 @@ function MapResizer() {
   return null;
 }
 
-/** Listens for clicks on the map background to clear the active route. */
+/** Forwards map-background taps with their coordinates for route lookup. */
 function MapClickHandler({ onMapClick }) {
   useMapEvents({
-    click: () => onMapClick?.(),
+    click: (e) => onMapClick?.(e.latlng),
   });
   return null;
+}
+
+/** Fits the view to a loaded route once it arrives. */
+function RouteFitter({ route }) {
+  const map = useMap();
+  useEffect(() => {
+    if (route?.status !== 'ok' || !Array.isArray(route.polyline) || route.polyline.length < 2) {
+      return;
+    }
+    const bounds = L.latLngBounds(route.polyline);
+    if (!bounds.isValid()) return;
+    map.fitBounds(bounds, {
+      paddingTopLeft: [36, 110],
+      paddingBottomRight: [36, 170],
+      maxZoom: 16,
+      animate: true,
+      duration: 0.6,
+    });
+  }, [route, map]);
+  return null;
+}
+
+function formatDistance(meters) {
+  if (!Number.isFinite(meters)) return null;
+  if (meters < 1000) return `${Math.max(10, Math.round(meters / 10) * 10)} m`;
+  const km = meters / 1000;
+  return `${km.toFixed(km < 10 ? 1 : 0)} km`;
+}
+
+function formatDuration(seconds) {
+  if (!Number.isFinite(seconds)) return null;
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest ? `${hours} h ${rest} min` : `${hours} h`;
 }
 
 /** Tile-load listener — flips off the loading shimmer when the first
@@ -457,10 +218,14 @@ const RealMap = React.forwardRef(function RealMap(
     draggable = true,
     zoom = 15,
     mapTheme = 'dark',
+    route = null,
+    onRouteTo,
+    onClearRoute,
     onToggleSidebar
   },
   externalRef
 ) {
+  const { t } = useTranslation();
   const internalMapRef = useRef(null);
   const preTapViewRef = useRef(null); // saves { center, zoom } before marker tap
   const [tilesLoaded, setTilesLoaded] = useState(false);
@@ -472,6 +237,7 @@ const RealMap = React.forwardRef(function RealMap(
   const hasGps = location?.lat != null && location?.lon != null;
 
   const userIcon = useMemo(() => buildUserIcon(gpsLost), [gpsLost]);
+  const destinationIcon = useMemo(() => buildDestinationIcon(), []);
   const serviceMarkers = useMemo(
     () =>
       contacts
@@ -485,9 +251,10 @@ const RealMap = React.forwardRef(function RealMap(
     const map = internalMapRef.current;
     if (!map) return;
     
-    // If same marker tapped again, just toggle off
+    // If same marker tapped again, toggle it and its route off
     if (activeMarkerId === cId) {
       setActiveMarkerId(null);
+      onClearRoute?.();
       if (preTapViewRef.current) {
         map.setView(preTapViewRef.current.center, preTapViewRef.current.zoom, { animate: true, duration: 0.5 });
         preTapViewRef.current = null;
@@ -501,20 +268,37 @@ const RealMap = React.forwardRef(function RealMap(
     }
     
     setActiveMarkerId(cId);
+    onRouteTo?.({
+      id: cId,
+      name: contact.name || null,
+      lat: contact.lat,
+      lon: contact.lon,
+      category: contact.category,
+    });
     // Zoom in by 1 level (brings marker closer to user's view)
     const targetZoom = Math.min(map.getMaxZoom() || 18, map.getZoom() + 1);
     
     map.setView([contact.lat, contact.lon], targetZoom, { animate: true, duration: 0.5 });
-  }, [activeMarkerId]);
+  }, [activeMarkerId, onClearRoute, onRouteTo]);
 
-  const clearActiveMarker = useCallback(() => {
+  const handleMapClick = useCallback((latlng) => {
+    if (!latlng) return;
     setActiveMarkerId(null);
-    const map = internalMapRef.current;
-    if (map && preTapViewRef.current) {
-      map.setView(preTapViewRef.current.center, preTapViewRef.current.zoom, { animate: true, duration: 0.5 });
-      preTapViewRef.current = null;
-    }
-  }, []);
+    preTapViewRef.current = null;
+    onRouteTo?.({
+      id: `map:${latlng.lat.toFixed(5)},${latlng.lng.toFixed(5)}`,
+      name: null,
+      lat: latlng.lat,
+      lon: latlng.lng,
+      pinned: true,
+    });
+  }, [onRouteTo]);
+
+  const handleClearRoute = useCallback(() => {
+    setActiveMarkerId(null);
+    internalMapRef.current?.closePopup();
+    onClearRoute?.();
+  }, [onClearRoute]);
 
   return (
     <div className={`rs-real-map ${tilesLoaded ? 'is-loaded' : 'is-loading'}`}>
@@ -567,10 +351,37 @@ const RealMap = React.forwardRef(function RealMap(
 
         <MapResizer />
         <MapRecenter lat={lat} lon={lon} zoom={hasGps ? zoom : 4} markers={serviceMarkers} />
-        <MapClickHandler onMapClick={clearActiveMarker} />
+        <MapClickHandler onMapClick={handleMapClick} />
+        <RouteFitter route={route} />
 
         {hasGps && (
-          <Marker position={[lat, lon]} icon={userIcon} interactive={false} />
+          // Always drawn above the service pins so "you are here" never
+          // disappears in a cluster of hospitals.
+          <Marker position={[lat, lon]} icon={userIcon} interactive={false} zIndexOffset={1000} />
+        )}
+
+        {route?.status === 'ok' && route.polyline?.length >= 2 && (
+          <>
+            <Polyline
+              positions={route.polyline}
+              pathOptions={{ color: '#ffffff', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round' }}
+              interactive={false}
+            />
+            <Polyline
+              positions={route.polyline}
+              pathOptions={{ color: '#2563eb', weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round' }}
+              interactive={false}
+            />
+          </>
+        )}
+
+        {route?.dest?.pinned && Number.isFinite(Number(route.dest.lat)) && (
+          <Marker
+            position={[Number(route.dest.lat), Number(route.dest.lon)]}
+            icon={destinationIcon}
+            interactive={false}
+            zIndexOffset={900}
+          />
         )}
 
         {serviceMarkers.map((c) => {
@@ -583,7 +394,6 @@ const RealMap = React.forwardRef(function RealMap(
                 interactive={true}
                 eventHandlers={{
                   click: () => handleMarkerClick(c),
-                  popupclose: clearActiveMarker,
                 }}
               >
                 <Popup className="rs-custom-popup">
@@ -594,6 +404,54 @@ const RealMap = React.forwardRef(function RealMap(
           );
         })}
       </MapContainer>
+
+      {route && (() => {
+        const destLabel = route.dest?.name || t('route.pinned', 'Pinned location');
+        const distText = formatDistance(route.distance_m);
+        const timeText = formatDuration(route.duration_s);
+        const hasSummary = distText || timeText;
+        return (
+          <div
+            className={`rs-route-card rs-route-card--${route.status}`}
+            role="status"
+            aria-live="polite"
+          >
+            <div className="rs-route-icon" aria-hidden="true">
+              {route.status === 'loading' ? (
+                <Loader2 size={17} className="rs-route-spin" />
+              ) : (
+                <Navigation size={17} />
+              )}
+            </div>
+            <div className="rs-route-text">
+              <div className="rs-route-title">
+                {route.status === 'loading' && t('route.loading', 'Loading route…')}
+                {route.status === 'error' && t('route.unavailable', 'Route unavailable')}
+                {route.status === 'ok' && (
+                  hasSummary
+                    ? [distText, timeText].filter(Boolean).join(' · ')
+                    : t('actions.directions', 'Directions')
+                )}
+              </div>
+              <div className="rs-route-sub">
+                {destLabel}
+                {route.status === 'ok' && route.source && (
+                  <> · {t('route.via', { source: route.source })}</>
+                )}
+              </div>
+            </div>
+            <button
+              type="button"
+              className="rs-route-close"
+              onClick={handleClearRoute}
+              aria-label={t('common.close', 'Close')}
+              title={t('common.close', 'Close')}
+            >
+              <X size={15} />
+            </button>
+          </div>
+        );
+      })()}
 
       {/* Custom Zoom Panel Overlay */}
       {draggable && (

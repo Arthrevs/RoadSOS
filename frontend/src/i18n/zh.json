@@ -389,5 +389,9 @@
   "card.cannot_treat": "无法救治严重创伤",
   "card.capability_unknown": "救治能力未确认",
   "card.checked_on": "核实于",
-  "crash.sms_auto_sent": "已自动向 {{total}} 位联系人中的 {{sent}} 位发送短信"
+  "crash.sms_auto_sent": "已自动向 {{total}} 位联系人中的 {{sent}} 位发送短信",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

@@ -412,7 +412,7 @@ export default function App() {
           {searchLoading
             ? t('header.searching')
             : t('header.found', { n: searchData?.count ?? searchData?.contacts?.length ?? 0 })}
-          {triaged && (triageOffline ? ` ⚡ ${t('header.prioritised')}` : ` ✨ ${t('header.ai')}`)}
+          {triaged && (triageOffline ? ` · ${t('header.prioritised')}` : ` · ${t('header.ai')}`)}
         </span>
       </div>
 

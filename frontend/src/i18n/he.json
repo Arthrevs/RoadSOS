@@ -389,5 +389,9 @@
   "card.cannot_treat": "אינו יכול לטפל בפציעה קשה",
   "card.capability_unknown": "יכולת הטיפול לא אומתה",
   "card.checked_on": "נבדק",
-  "crash.sms_auto_sent": "SMS נשלח אוטומטית ל-{{sent}} מתוך {{total}} אנשי קשר"
+  "crash.sms_auto_sent": "SMS נשלח אוטומטית ל-{{sent}} מתוך {{total}} אנשי קשר",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

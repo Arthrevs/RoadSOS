@@ -389,5 +389,9 @@
   "card.cannot_treat": "ગંભીર ઈજાની સારવાર કરી શકતું નથી",
   "card.capability_unknown": "સારવાર ક્ષમતાની પુષ્ટિ નથી",
   "card.checked_on": "તપાસ્યું",
-  "crash.sms_auto_sent": "{{total}} માંથી {{sent}} સંપર્કોને SMS આપમેળે મોકલાયો"
+  "crash.sms_auto_sent": "{{total}} માંથી {{sent}} સંપર્કોને SMS આપમેળે મોકલાયો",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

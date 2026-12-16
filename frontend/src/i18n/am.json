@@ -389,5 +389,9 @@
   "card.cannot_treat": "ከባድ ጉዳትን ማከም አይችልም",
   "card.capability_unknown": "የሕክምና አቅም አልተረጋገጠም",
   "card.checked_on": "ተረጋግጧል",
-  "crash.sms_auto_sent": "SMS ከ{{total}} እውቂያዎች ለ{{sent}} በራስ-ሰር ተልኳል"
+  "crash.sms_auto_sent": "SMS ከ{{total}} እውቂያዎች ለ{{sent}} በራስ-ሰር ተልኳል",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

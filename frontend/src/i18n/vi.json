@@ -389,5 +389,9 @@
   "card.cannot_treat": "Không thể điều trị chấn thương nặng",
   "card.capability_unknown": "Chưa xác nhận khả năng điều trị",
   "card.checked_on": "đã kiểm tra",
-  "crash.sms_auto_sent": "SMS đã tự động gửi tới {{sent}}/{{total}} liên hệ"
+  "crash.sms_auto_sent": "SMS đã tự động gửi tới {{sent}}/{{total}} liên hệ",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

@@ -1,0 +1,559 @@
+/* ─────────────────────────────────────────────────────────────────────────
+   functional-theme.css — flat "road-sign" pass over the home screen.
+
+   Loaded last (see main.tsx). Rules are scoped to .app.has-map-hero so they
+   outrank the earlier theme-specific rules without rewriting the 6000-line
+   file. To revert the whole look: delete this file and its import line.
+   Palette: ink + one alert red. No gradients, no glass, no glow, no
+   letter-spaced caps, one icon family.
+   ───────────────────────────────────────────────────────────────────────── */
+
+.app.has-map-hero {
+  --ft-bg: #0b0f14;
+  --ft-panel: #121821;
+  --ft-line: #26303c;
+  --ft-text: #f3f6f9;
+  --ft-muted: #9aa7b4;
+  --ft-red: #d92d20;
+  --ft-radius: 10px;
+  --ft-font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  background: var(--ft-bg) !important;
+  font-family: var(--ft-font);
+}
+
+.app.has-map-hero.theme-light {
+  --ft-bg: #f4f5f7;
+  --ft-panel: #ffffff;
+  --ft-line: #dde2e8;
+  --ft-text: #10151c;
+  --ft-muted: #5b6675;
+}
+
+.app.has-map-hero,
+.app.has-map-hero button,
+.app.has-map-hero input,
+.app.has-map-hero a {
+  font-family: var(--ft-font) !important;
+}
+
+/* ── map hero frame ─────────────────────────────────────────────────────── */
+.app.has-map-hero .map-hero {
+  background: var(--ft-bg) !important;
+}
+
+.app.has-map-hero .map-hero::after {
+  /* decorative chevron above the dock */
+  display: none !important;
+}
+
+/* ── header toolbar: flat squares, no glass pill ────────────────────────── */
+.app.has-map-hero .map-hero .toolbar {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 0 !important;
+  gap: 8px !important;
+}
+
+.app.has-map-hero .map-hero .btn-icon {
+  width: 44px !important;
+  height: 44px !important;
+  border-radius: var(--ft-radius) !important;
+  background: var(--ft-panel) !important;
+  border: 1px solid var(--ft-line) !important;
+  color: var(--ft-text) !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.app.has-map-hero .map-hero .btn-icon svg {
+  color: var(--ft-text) !important;
+  stroke: var(--ft-text) !important;
+}
+
+.app.has-map-hero .map-hero .btn-id {
+  border-radius: var(--ft-radius) !important;
+  background: var(--ft-panel) !important;
+  color: var(--ft-text) !important;
+  border: 1px solid var(--ft-line) !important;
+  box-shadow: none !important;
+}
+
+.app.has-map-hero .map-hero .btn-id--complete {
+  border-color: #3b8f5a !important;
+}
+
+.app.has-map-hero .map-hero .btn-status {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  padding: 0 2px !important;
+  color: var(--ft-muted) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.app.has-map-hero .map-hero .btn-status span {
+  color: var(--ft-muted) !important;
+}
+
+.app.has-map-hero .mh-location-name {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+  color: var(--ft-text) !important;
+}
+
+.app.has-map-hero .mh-location-coords {
+  font-family: var(--ft-font) !important;
+  font-size: 12px !important;
+  letter-spacing: 0 !important;
+  color: var(--ft-muted) !important;
+  opacity: 1 !important;
+}
+
+/* ── SOS: one flat red action ───────────────────────────────────────────── */
+.app.has-map-hero .sos-bar {
+  height: 60px !important;
+  border-radius: 12px !important;
+  background: var(--ft-red) !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+
+.app.has-map-hero .sos-bar::before,
+.app.has-map-hero .sos-bar .signal,
+.app.has-map-hero .sos-bar .vdiv,
+.app.has-map-hero .sos-bar .arrow-sep {
+  display: none !important;
+}
+
+.app.has-map-hero .sos-label {
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0 !important;
+  color: #fff !important;
+}
+
+.app.has-map-hero .sos-dest {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  color: #fff !important;
+}
+
+.app.has-map-hero .sos-copy-btn {
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+}
+
+/* ── dock: nearest contact ──────────────────────────────────────────────── */
+.app.has-map-hero .mh-dock-card {
+  border-radius: var(--ft-radius) !important;
+  background: var(--ft-panel) !important;
+  border: 1px solid var(--ft-line) !important;
+  box-shadow: none !important;
+}
+
+.app.has-map-hero .mh-dock-kicker {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: var(--ft-muted) !important;
+}
+
+.app.has-map-hero .mh-dock-seeall {
+  color: var(--ft-muted) !important;
+  font-weight: 600 !important;
+  font-size: 12px !important;
+}
+
+.app.has-map-hero .mh-row {
+  border-bottom-color: var(--ft-line) !important;
+}
+
+.app.has-map-hero .mh-row-accent {
+  display: none !important;
+}
+
+.app.has-map-hero .mh-row-name {
+  color: var(--ft-text) !important;
+  font-weight: 700 !important;
+}
+
+.app.has-map-hero .mh-row-type {
+  color: var(--ft-muted) !important;
+  font-size: 12px !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.app.has-map-hero .mh-row-num {
+  color: var(--ft-text) !important;
+  letter-spacing: 0 !important;
+}
+
+.app.has-map-hero .mh-dist-pill {
+  border-radius: 6px !important;
+  background: transparent !important;
+  border: 1px solid var(--ft-line) !important;
+  color: var(--ft-muted) !important;
+  font-size: 12px !important;
+  letter-spacing: 0 !important;
+}
+
+.app.has-map-hero .mh-call-chip {
+  border-radius: 8px !important;
+  background: transparent !important;
+  border: 1px solid var(--ft-line) !important;
+  color: var(--ft-text) !important;
+  box-shadow: none !important;
+}
+
+/* ── section headings ───────────────────────────────────────────────────── */
+.app.has-map-hero .sec-title {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: var(--ft-text) !important;
+}
+
+.app.has-map-hero .sec-note {
+  font-family: var(--ft-font) !important;
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: var(--ft-muted) !important;
+}
+
+/* ── national emergency numbers: plain neutral tiles, no watermarks ─────── */
+.app.has-map-hero .national-grid {
+  gap: 8px !important;
+}
+
+.app.has-map-hero .nat-card,
+.app.has-map-hero .nat-card#ce-btn-ambulance,
+.app.has-map-hero .nat-card#ce-btn-police,
+.app.has-map-hero .nat-card#ce-btn-fire,
+.app.has-map-hero .nat-card#ce-btn-general {
+  background: var(--ft-panel) !important;
+  border: 1px solid var(--ft-line) !important;
+  border-radius: var(--ft-radius) !important;
+  box-shadow: none !important;
+  min-height: 84px !important;
+  padding: 12px 14px !important;
+  justify-content: center !important;
+  transition: opacity 0.12s !important;
+}
+
+.app.has-map-hero .nat-card:active {
+  transform: none !important;
+  opacity: 0.72 !important;
+}
+
+.app.has-map-hero .nat-card:hover {
+  transform: none !important;
+  box-shadow: none !important;
+  border-color: var(--ft-muted) !important;
+}
+
+.app.has-map-hero .nat-card::after {
+  content: none !important;
+  display: none !important;
+}
+
+.app.has-map-hero .nat-card .nat-icon {
+  display: none !important;
+}
+
+.app.has-map-hero .nat-label,
+.app.has-map-hero .nat-card#ce-btn-ambulance .nat-label,
+.app.has-map-hero .nat-card#ce-btn-police .nat-label,
+.app.has-map-hero .nat-card#ce-btn-fire .nat-label,
+.app.has-map-hero .nat-card#ce-btn-general .nat-label {
+  color: var(--ft-muted) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+}
+
+.app.has-map-hero .nat-label::before {
+  content: none !important;
+  display: none !important;
+}
+
+.app.has-map-hero .nat-num,
+.app.has-map-hero .nat-card#ce-btn-ambulance .nat-num,
+.app.has-map-hero .nat-card#ce-btn-police .nat-num,
+.app.has-map-hero .nat-card#ce-btn-fire .nat-num,
+.app.has-map-hero .nat-card#ce-btn-general .nat-num {
+  font-family: var(--ft-font) !important;
+  font-size: 32px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.5px !important;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px !important;
+  color: var(--ft-text) !important;
+}
+
+/* ── filters and prioritise ─────────────────────────────────────────────── */
+.app.has-map-hero .chip,
+.app.has-map-hero .chip-off {
+  border-radius: 8px !important;
+  background: var(--ft-panel) !important;
+  border: 1px solid var(--ft-line) !important;
+  color: var(--ft-text) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  padding: 8px 12px !important;
+}
+
+.app.has-map-hero .chip-on {
+  border-radius: 8px !important;
+  background: var(--ft-text) !important;
+  border: 1px solid var(--ft-text) !important;
+  color: var(--ft-bg) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  padding: 8px 12px !important;
+}
+
+.app.has-map-hero .btn-prioritise {
+  background: var(--ft-panel) !important;
+  color: var(--ft-text) !important;
+  border: 1px solid var(--ft-line) !important;
+  border-radius: var(--ft-radius) !important;
+  box-shadow: none !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+
+.app.has-map-hero .btn-prioritise .arrow {
+  background: transparent !important;
+  color: var(--ft-muted) !important;
+}
+
+/* ── contact cards: flat panels, quiet meta ─────────────────────────────── */
+.app.has-map-hero .cc-card {
+  background: var(--ft-panel) !important;
+  border: 1px solid var(--ft-line) !important;
+  border-radius: var(--ft-radius) !important;
+  box-shadow: none !important;
+  min-height: 0 !important;
+  padding: 14px 16px !important;
+  gap: 10px !important;
+}
+
+.app.has-map-hero .cc-card::after {
+  content: none !important;
+  display: none !important;
+}
+
+.app.has-map-hero .cc-dist-num {
+  font-size: 26px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.5px !important;
+  color: var(--ft-text) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+.app.has-map-hero .cc-dist-unit {
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+  text-transform: lowercase !important;
+  color: var(--ft-muted) !important;
+}
+
+.app.has-map-hero .cc-dir-btn {
+  height: 36px !important;
+  padding: 0 12px !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  border: 1px solid var(--ft-line) !important;
+  color: var(--ft-text) !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0 !important;
+}
+
+.app.has-map-hero .cc-dir-btn svg {
+  stroke: var(--ft-text) !important;
+}
+
+.app.has-map-hero .cc-card-name {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  color: var(--ft-text) !important;
+}
+
+.app.has-map-hero .cc-tag-status,
+.app.has-map-hero .cc-tag-type {
+  font-size: 12px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  color: var(--ft-muted) !important;
+}
+
+.app.has-map-hero .cc-call-btn {
+  height: 48px !important;
+  border-radius: 8px !important;
+  background: rgba(255, 255, 255, 0.04) !important;
+  border: 1px solid var(--ft-line) !important;
+  box-shadow: none !important;
+}
+
+.app.has-map-hero.theme-light .cc-call-btn {
+  background: #f1f3f6 !important;
+}
+
+.app.has-map-hero .cc-call-btn:hover {
+  background: rgba(255, 255, 255, 0.09) !important;
+}
+
+.app.has-map-hero .cc-phone-num {
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em !important;
+  color: var(--ft-text) !important;
+}
+
+.app.has-map-hero .cc-phone-icon-wrap svg {
+  stroke: var(--ft-text) !important;
+}
+
+/* "No phone" is a fact, not a button. */
+.app.has-map-hero .cc-no-phone {
+  display: block;
+  padding: 6px 0 2px;
+  font-size: 13px;
+  color: var(--ft-muted);
+}
+
+/* Triage reason: a visible tag, in normal flow below the status line. It used
+   to be absolutely positioned at top-right, on top of the Directions button. */
+.app.has-map-hero .cc-reason {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 5px 10px;
+  max-width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--ft-line);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  font-size: 12.5px;
+  line-height: 1.35;
+  font-weight: 500;
+  color: var(--ft-text);
+  white-space: normal;
+}
+
+.app.has-map-hero.theme-light .cc-reason {
+  background: #eef1f5;
+}
+
+.app.has-map-hero .cc-reason svg {
+  flex-shrink: 0;
+  color: var(--ft-muted);
+}
+
+.app.has-map-hero .cc-reason span {
+  min-width: 0;
+  word-break: break-word;
+}
+
+/* ── flat map markers ───────────────────────────────────────────────────── */
+.app.has-map-hero .rs-service-marker {
+  background: none !important;
+  border: 0 !important;
+}
+
+.app.has-map-hero .rs-pin {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--ft-panel);
+  border: 2px solid var(--ft-text);
+  color: var(--ft-text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  box-sizing: border-box;
+}
+
+.app.has-map-hero .rs-pin svg {
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.app.has-map-hero .rs-pin--medical {
+  background: var(--ft-red);
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.app.has-map-hero .rs-pin--police {
+  background: #1f3a5f;
+  border-color: #ffffff;
+  color: #ffffff;
+}
+
+.app.has-map-hero .rs-user-dot2 {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #2f6fed;
+  border: 2.5px solid #ffffff;
+  box-shadow: 0 0 0 3px rgba(47, 111, 237, 0.3), 0 1px 3px rgba(0, 0, 0, 0.5);
+  box-sizing: border-box;
+}
+
+.app.has-map-hero .rs-user-dot2.is-lost {
+  background: #94a3b8;
+  box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.25), 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* ── map pins: no floating label chips (they overlap in dense areas) ────── */
+.app.has-map-hero .rs-svc-chip {
+  display: none !important;
+}
+
+.app.has-map-hero .rs-user-marker .rs-user-pulse,
+.app.has-map-hero .rs-user-marker .rs-user-halo {
+  animation: none !important;
+}
+
+.app.has-map-hero .rs-zoom-btn,
+.app.has-map-hero .rs-recenter-btn {
+  border-radius: 8px !important;
+  background: var(--ft-panel) !important;
+  border: 1px solid var(--ft-line) !important;
+  box-shadow: none !important;
+  color: var(--ft-text) !important;
+}
+
+/* ── offline banner: flat warning, not a glowing pill ───────────────────── */
+.app.has-map-hero .offline-banner {
+  border-radius: var(--ft-radius) !important;
+  box-shadow: none !important;
+}

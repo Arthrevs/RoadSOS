@@ -8,6 +8,7 @@ import { subscribeBackendStatus } from '../utils/backendWarmup';
 import { setManualLocation, refreshGpsLocation } from '../hooks/useLocation';
 import { getIsMedicalIdComplete } from '../utils/medicalId';
 import { prefetchArea } from '../utils/routeCache';
+import { fetchDrivingRoute } from '../utils/routing';
 
 const CAT_ICONS = {
   hospital: Hospital,
@@ -160,7 +161,7 @@ export default function MapHero({
   if (contacts && Array.isArray(contacts)) {
     if (!cat || cat === 'All') {
       for (const c of contacts) {
-        if (markerContacts.length >= 6) break;
+        if (markerContacts.length >= 3) break;
         markerContacts.push(c);
       }
     } else {
@@ -168,7 +169,7 @@ export default function MapHero({
       for (const c of contacts) {
         const cCat = (c.category || 'repair').toLowerCase();
         if (cCat === filterCat) {
-          if (markerContacts.length >= 6) break;
+          if (markerContacts.length >= 3) break;
           markerContacts.push(c);
         }
       }
@@ -184,8 +185,58 @@ export default function MapHero({
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [showScrollArrow, setShowScrollArrow] = useState(true);
   const [savingArea, setSavingArea] = useState(null); // { done, total } | null
+  const [route, setRoute] = useState(null);
+  const routeAbortRef = useRef(null);
   const mapRef = useRef(null);
   const dockCardRef = useRef(null);
+
+  // Abort any in-flight route request when the map hero unmounts.
+  useEffect(() => () => routeAbortRef.current?.abort(), []);
+
+  // Marker / map taps request a road route from the user's current location.
+  // Each new tap cancels the previous request so a slow response cannot
+  // overwrite a newer destination.
+  const handleRouteTo = useCallback(
+    async (dest) => {
+      if (
+        !dest ||
+        !Number.isFinite(Number(dest.lat)) ||
+        !Number.isFinite(Number(dest.lon))
+      ) {
+        return;
+      }
+
+      routeAbortRef.current?.abort();
+      const controller = new AbortController();
+      routeAbortRef.current = controller;
+
+      if (!Number.isFinite(Number(location?.lat)) || !Number.isFinite(Number(location?.lon))) {
+        setRoute({ status: 'error', dest });
+        return;
+      }
+
+      setRoute({ status: 'loading', dest });
+      const result = await fetchDrivingRoute(
+        { lat: location.lat, lon: location.lon },
+        { lat: dest.lat, lon: dest.lon },
+        { signal: controller.signal },
+      );
+
+      if (controller.signal.aborted || routeAbortRef.current !== controller) return;
+      if (result) {
+        setRoute({ status: 'ok', dest, ...result });
+      } else {
+        setRoute({ status: 'error', dest });
+      }
+    },
+    [location?.lat, location?.lon],
+  );
+
+  const clearRoute = useCallback(() => {
+    routeAbortRef.current?.abort();
+    routeAbortRef.current = null;
+    setRoute(null);
+  }, []);
 
   // Observer to hide the down arrow when the first contact card is visible
   useEffect(() => {
@@ -225,6 +276,7 @@ export default function MapHero({
   const handleRefreshLocation = useCallback(async () => {
     setRefreshing(true);
     try {
+      clearRoute();
       await refreshGpsLocation();
       if (mapRef.current && location?.lat) {
         mapRef.current.setView([location.lat, location.lon], 15, { animate: true, duration: 0.5 });
@@ -232,7 +284,7 @@ export default function MapHero({
     } finally {
       setRefreshing(false);
     }
-  }, [location]);
+  }, [location, clearRoute]);
 
   // ── Handle save area for offline ──
   const handleSaveArea = useCallback(async () => {
@@ -251,11 +303,12 @@ export default function MapHero({
   // useLocation() hook catches, updating App.jsx's activeLocation and
   // triggering a fresh /search call for the new coords.
   const handleSetManualLocation = useCallback((locData) => {
+    clearRoute();
     setManualLocation(locData.lat, locData.lon, locData.landmark);
     if (mapRef.current) {
       mapRef.current.setView([locData.lat, locData.lon], 15, { animate: true, duration: 0.5 });
     }
-  }, []);
+  }, [clearRoute]);
 
   const formatCoords = (loc) => {
     if (!loc?.lat || !loc?.lon) return t('location.waiting');
@@ -279,6 +332,9 @@ export default function MapHero({
         zoom={15}
         theme={mapTheme}
         mapTheme={mapTheme}
+        route={route}
+        onRouteTo={handleRouteTo}
+        onClearRoute={clearRoute}
         onToggleSidebar={() => setSidebarOpen(true)}
       />
 
@@ -300,63 +356,6 @@ export default function MapHero({
               <RotateCw size={19} strokeWidth={1.8} className={refreshing ? 'mh-action-spin' : ''} />
               <span className="tip">Reload</span>
             </button>
-            {onToggleTheme && (
-              <button
-                className="btn-icon"
-                onClick={onToggleTheme}
-                title="Toggle Dark/Light Mode"
-                aria-label="Toggle Dark/Light Mode"
-              >
-                {mapTheme === 'light' ? <Moon size={19} strokeWidth={1.8} /> : <Sun size={19} strokeWidth={1.8} />}
-                <span className="tip">Theme</span>
-              </button>
-            )}
-            {onLanguagePicker && (
-              <button
-                className="btn-icon"
-                onClick={onLanguagePicker}
-                title={t('actions.change_language', 'Change Language')}
-                aria-label={t('actions.change_language', 'Change Language')}
-              >
-                <Globe size={19} strokeWidth={1.8} />
-                <span className="tip">Language</span>
-              </button>
-            )}
-            <button
-              className="btn-icon"
-              onClick={() => setManualLocationOpen(true)}
-              title={t('actions.set_location', 'Set location manually')}
-              aria-label={t('actions.set_location', 'Set location manually')}
-            >
-              <MapPin size={19} strokeWidth={1.8} />
-              <span className="tip">Location</span>
-            </button>
-            <button
-              className="btn-icon"
-              onClick={handleSaveArea}
-              disabled={!!savingArea}
-              title={t('sidebar.save_area', 'Save Area for Offline')}
-              aria-label={t('sidebar.save_area', 'Save Area for Offline')}
-            >
-              {savingArea ? (
-                <Loader2 size={19} strokeWidth={1.8} className="mh-action-spin" />
-              ) : (
-                <DownloadCloud size={19} strokeWidth={1.8} />
-              )}
-              <span className="tip">Offline</span>
-            </button>
-
-            {onPlanTrip && (
-              <button
-                className="btn-icon"
-                onClick={onPlanTrip}
-                title={t('actions.plan_trip')}
-                aria-label={t('actions.plan_trip')}
-              >
-                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" strokeWidth="1.8" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-                <span className="tip">Map</span>
-              </button>
-            )}
             {demoMode && onTestCrash && (
               <button
                 className="btn-demo-crash"
@@ -368,8 +367,6 @@ export default function MapHero({
                 <span className="demo-crash-text">Demo test crash</span>
               </button>
             )}
-
-            <div className="sep"></div>
 
             {onMedicalId && (() => {
               const isMedicalIdComplete = getIsMedicalIdComplete();
@@ -386,6 +383,17 @@ export default function MapHero({
                 </button>
               );
             })()}
+            {import.meta.env.MODE === 'apk' && (
+              <button
+                className="btn-demo-crash"
+                onClick={() => { window.location.hash = '#log'; }}
+                title="Open trip logger"
+                aria-label="Open trip logger"
+              >
+                <Activity size={16} strokeWidth={2} />
+                <span className="demo-crash-text">Trip log</span>
+              </button>
+            )}
           {(() => {
             // Status pill reflects the WHOLE pipeline, not just /health:
             //   1. MANUAL    — user pinned location manually

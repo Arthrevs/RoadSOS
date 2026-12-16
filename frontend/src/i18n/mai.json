@@ -389,5 +389,9 @@
   "card.cannot_treat": "गंभीर चोटक इलाज नहि क सकैत अछि",
   "card.capability_unknown": "इलाजक क्षमताक पुष्टि नहि",
   "card.checked_on": "जाँचल गेल",
-  "crash.sms_auto_sent": "{{total}} मे सँ {{sent}} संपर्क केँ SMS अपने आप पठाओल गेल"
+  "crash.sms_auto_sent": "{{total}} मे सँ {{sent}} संपर्क केँ SMS अपने आप पठाओल गेल",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

@@ -955,9 +955,13 @@
   width: 100%;
   /* Cap at ~85% of the viewport so the next section (Emergency Numbers)
      is always partially visible Ã¢â‚¬â€ discoverable scroll affordance. */
-  height: 132svh;
-  min-height: 872px;
-  max-height: 1214px;
+  /* Compact: at 132svh the hero was taller than the viewport, so nothing
+     below it was reachable by swiping — the only way down was the fixed
+     "Scroll down" pill. At ~68svh the Emergency Numbers section peeks above
+     the fold and a normal swipe there scrolls the page, while the map keeps
+     its own drag and pinch on its own area. */
+  height: clamp(430px, 68svh, 600px);
+  min-height: 430px;
   overflow: hidden;
   background: var(--rs-navy);
   margin-bottom: 8px;
@@ -1150,9 +1154,13 @@
   width: 100%;
   /* Cap at ~85% of the viewport so the next section (Emergency Numbers)
      is always partially visible Ã¢â‚¬â€ discoverable scroll affordance. */
-  height: 132svh;
-  min-height: 872px;
-  max-height: 1214px;
+  /* Compact: at 132svh the hero was taller than the viewport, so nothing
+     below it was reachable by swiping — the only way down was the fixed
+     "Scroll down" pill. At ~68svh the Emergency Numbers section peeks above
+     the fold and a normal swipe there scrolls the page, while the map keeps
+     its own drag and pinch on its own area. */
+  height: clamp(430px, 68svh, 600px);
+  min-height: 430px;
   overflow: hidden;
   background: var(--rs-navy);
   margin-bottom: 8px;
@@ -2269,7 +2277,7 @@
 
 /* Short phones (Ã¢â€°Â¤ 667px, e.g. iPhone SE/8) Ã¢â‚¬â€ tighten everything */
 @media (max-height: 667px) {
-  .map-hero { min-height: 513px; }
+  .map-hero { min-height: 400px; }
   .map-hero-dock { padding-top: 40px; }
   .map-hero-dock .mh-dock-card { margin-top: 10px; }
   .glass-sos-btn { height: 55px !important; font-size: 16px !important; }

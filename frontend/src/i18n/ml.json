@@ -389,5 +389,9 @@
   "card.cannot_treat": "ഗുരുതര പരിക്കിന് ചികിത്സ നൽകാനാവില്ല",
   "card.capability_unknown": "ചികിത്സാ ശേഷി സ്ഥിരീകരിച്ചിട്ടില്ല",
   "card.checked_on": "പരിശോധിച്ചത്",
-  "crash.sms_auto_sent": "{{total}} കോൺടാക്റ്റുകളിൽ {{sent}} പേർക്ക് SMS സ്വയം അയച്ചു"
+  "crash.sms_auto_sent": "{{total}} കോൺടാക്റ്റുകളിൽ {{sent}} പേർക്ക് SMS സ്വയം അയച്ചു",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

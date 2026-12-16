@@ -389,5 +389,9 @@
   "card.cannot_treat": "سخت زخمُک علاج ہیٚکہِ نہٕ کٔرِتھ",
   "card.capability_unknown": "علاجُک قابلیت تصدیق نہٕ",
   "card.checked_on": "جانچ کوٚرمُت",
-  "crash.sms_auto_sent": "{{total}} مَنٛز {{sent}} رابطن SMS پانَے سوٗزمُت"
+  "crash.sms_auto_sent": "{{total}} مَنٛز {{sent}} رابطن SMS پانَے سوٗزمُت",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

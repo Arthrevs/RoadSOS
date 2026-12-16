@@ -389,5 +389,9 @@
   "card.cannot_treat": "Nie może leczyć poważnych obrażeń",
   "card.capability_unknown": "Możliwość leczenia niepotwierdzona",
   "card.checked_on": "sprawdzono",
-  "crash.sms_auto_sent": "SMS wysłany automatycznie do {{sent}} z {{total}} kontaktów"
+  "crash.sms_auto_sent": "SMS wysłany automatycznie do {{sent}} z {{total}} kontaktów",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }

@@ -389,5 +389,9 @@
   "card.cannot_treat": "Nu poate trata răni grave",
   "card.capability_unknown": "Capacitate de tratament neconfirmată",
   "card.checked_on": "verificat",
-  "crash.sms_auto_sent": "SMS trimis automat către {{sent}} din {{total}} contacte"
+  "crash.sms_auto_sent": "SMS trimis automat către {{sent}} din {{total}} contacte",
+  "route.loading": "Loading route...",
+  "route.unavailable": "Route unavailable",
+  "route.pinned": "Pinned location",
+  "route.via": "via {{source}}"
 }
