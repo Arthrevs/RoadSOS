@@ -35,6 +35,11 @@ def google_places_configured() -> bool:
     return bool(os.getenv("GOOGLE_PLACES_API_KEY", "").strip())
 
 
+def ola_maps_configured() -> bool:
+    """India discovery + drive time. Absent key = OSM-only, still functional."""
+    return bool(os.getenv("OLA_MAPS_API_KEY", "").strip())
+
+
 def _count_request() -> int:
     _REQUEST_COUNT["value"] += 1
     return _REQUEST_COUNT["value"]
@@ -74,6 +79,7 @@ async def health():
         "configured": {
             "gemini": bool(os.getenv("GEMINI_API_KEY")),
             "google_places": google_places_configured(),
+            "ola_maps": ola_maps_configured(),
         },
         "counters": {
             "health_checks_served": request_no,

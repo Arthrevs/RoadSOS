@@ -25,6 +25,7 @@ describe('crash detector matches the live app', () => {
       speedToKmh: read('CRASH_SPEED_TO_KMH'),
       dropMaxMs: read('CRASH_DROP_MAX_MS'),
       minSustainedSamples: read('MIN_SUSTAINED_SAMPLES'),
+      maxFastGapMs: read('MAX_FAST_GAP_MS'),
       gThreshold: read('CRASH_G_THRESHOLD'),
       accelConfirmMs: read('ACCEL_CONFIRM_MS'),
       cooldownMs: read('CRASH_COOLDOWN_MS'),
@@ -32,11 +33,16 @@ describe('crash detector matches the live app', () => {
   });
 });
 
-describe('GPS velocity collapse', () => {
-  it('fires on a sudden stop from sustained highway speed', () => {
-    const hits = runGps(createCrashDetector(), [60, 60, 60, 2]);
-    expect(hits).toHaveLength(1);
-    expect(hits[0].trigger).toBe('gps_velocity');
+describe('speed collapse alone is never an alert', () => {
+  it('does not alert on a sudden stop without impact evidence', () => {
+    expect(runGps(createCrashDetector(), [60, 60, 60, 2])).toHaveLength(0);
+  });
+
+  it('records the event as hard braking once the confirm window passes', () => {
+    const det = createCrashDetector();
+    runGps(det, [45, 45, 0]);
+    const candidate = det.poll(10_000);
+    expect(candidate).toMatchObject({ trigger: 'hard_braking', kind: 'candidate', fromKmh: 45 });
   });
 
   it('ignores a gradual stop', () => {
@@ -50,6 +56,13 @@ describe('GPS velocity collapse', () => {
   it('needs more than one fast fix', () => {
     expect(runGps(createCrashDetector(), [10, 60, 2])).toHaveLength(0);
   });
+
+  it('does not treat two separated fast fixes as sustained speed', () => {
+    const det = createCrashDetector();
+    // 45, then idle, then 45 again, then a stop. Not one sustained speed.
+    const hits = runGps(det, [45, 0, 0, 0, 45, 0]);
+    expect(hits).toHaveLength(0);
+  });
 });
 
 describe('accelerometer confirmation', () => {
@@ -58,28 +71,44 @@ describe('accelerometer confirmation', () => {
     expect(det.onAccel(8, 1000)).toBeNull();
   });
 
-  it('upgrades to gps+accel when a spike precedes the stop', () => {
+  it('alerts when a spike precedes the stop', () => {
     const det = createCrashDetector();
     det.onGps(60, 0);
     det.onGps(60, 1000);
-    det.onAccel(5, 2500);
-    expect(det.onGps(2, 3000)).toMatchObject({ t: 3000, trigger: 'gps+accel' });
+    det.onAccel(5, 1500);
+    expect(det.onGps(2, 2000)).toMatchObject({ t: 2000, trigger: 'gps+accel', kind: 'alert' });
   });
 
-  it('a spike after the stop does not raise a second alert inside the cooldown', () => {
+  it('alerts when the impact follows the stop within 3 s', () => {
     const det = createCrashDetector();
-    expect(runGps(det, [60, 60, 2])).toHaveLength(1);
-    expect(det.onAccel(5, 3000)).toBeNull();
+    expect(runGps(det, [60, 60, 2])).toHaveLength(0);
+    expect(det.onAccel(6, 3000)).toMatchObject({ trigger: 'gps+accel', kind: 'alert' });
+  });
+
+  it('does not confirm with an impact after the window', () => {
+    const det = createCrashDetector();
+    runGps(det, [60, 60, 2]);
+    expect(det.onAccel(9, 6000)).toBeNull();
   });
 });
 
 describe('cooldown', () => {
-  it('allows a second alert once the cooldown has passed', () => {
+  it('blocks a second alert inside the cooldown and allows it after', () => {
     const det = createCrashDetector();
-    const first = runGps(det, [60, 60, 2], 0);
-    const second = runGps(det, [60, 60, 2], 20_000);
-    expect(first).toHaveLength(1);
-    expect(second).toHaveLength(1);
+    det.onGps(60, 0);
+    det.onGps(60, 1000);
+    det.onAccel(5, 1500);
+    expect(det.onGps(2, 2000)).not.toBeNull();
+
+    det.onGps(60, 4000);
+    det.onGps(60, 5000);
+    det.onAccel(5, 5500);
+    expect(det.onGps(2, 6000)).toBeNull();
+
+    det.onGps(60, 20_000);
+    det.onGps(60, 21_000);
+    det.onAccel(5, 21_500);
+    expect(det.onGps(2, 22_000)).not.toBeNull();
   });
 });
 
@@ -105,6 +134,7 @@ describe('alert reports the speed before the stop', () => {
     const d = createCrashDetector();
     d.onGps(55, 0);
     d.onGps(62, 1000);
+    d.onAccel(6, 2500);
     const hit = d.onGps(2, 2000);
     expect(hit.fromKmh).toBe(62);
   });

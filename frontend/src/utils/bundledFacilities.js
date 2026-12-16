@@ -117,3 +117,101 @@ export function buildBundledSearchResult(lat, lon, opts) {
 
 /** Total size of the bundle — useful for diagnostics + the trip-cache modal. */
 export const BUNDLED_FACILITY_COUNT = facilities.length;
+
+// ─── Phone enrichment from the bundle ───────────────────────────────────────
+// OpenStreetMap has a phone number for only about 4.5% of Indian hospitals
+// while the bundle carries 137 verified Indian hospital switchboards. Merging
+// them costs nothing and needs no API key, so a live result is not left
+// uncallable just because OSM did not tag a phone.
+const NAME_NOISE = /\b(hospitals?|clinics?|medical|centre|center|care|pvt|private|ltd|limited|the|and|of)\b/g;
+
+function normalizeName(name) {
+  return String(name || '')
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9 ]+/g, ' ')
+    .replace(NAME_NOISE, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const PHONE_INDEX = (() => {
+  const map = new Map();
+  for (const f of facilities) {
+    if (!f.phone) continue;
+    const key = normalizeName(f.name);
+    if (key && !map.has(key)) map.set(key, f);
+  }
+  return map;
+})();
+
+/** Meaningful name words, used to stop near-neighbour hospitals swapping numbers. */
+function tokensOf(name) {
+  return new Set(normalizeName(name).split(' ').filter((t) => t.length >= 4));
+}
+
+function sharesToken(a, b) {
+  const A = tokensOf(a);
+  for (const t of tokensOf(b)) if (A.has(t)) return true;
+  return false;
+}
+
+export const BUNDLED_PHONE_INDEX_SIZE = PHONE_INDEX.size;
+
+/**
+ * Attaches a bundled phone number to live contacts that have none.
+ *
+ * A wrong number in a crash is worse than no number, and Indian hospitals are
+ * often clustered within tens of metres of each other, so matching is strict:
+ * - the same normalised name, same category, within `nameMaxKm`; or
+ * - same category, within `maxKm` (default 50 m), **and** a shared name word.
+ *
+ * Without the shared word, "Apollo Emergency Medical Centre" 29 m from
+ * "Rajiv Gandhi Govt General Hospital" picked up the government hospital's
+ * switchboard.
+ *
+ * @param {Array<object>} contacts contacts from /search or the bundle
+ * @param {{maxKm?: number, nameMaxKm?: number}} [opts]
+ * @returns {Array<object>} contacts, some with phone + phoneSource added
+ */
+export function mergeBundledPhones(contacts, { maxKm = 0.05, nameMaxKm = 2 } = {}) {
+  if (!Array.isArray(contacts) || contacts.length === 0) return contacts || [];
+
+  const sameCategory = (a, b) => !a || !b || a === b;
+  const hasCoords = (c) => typeof c.lat === 'number' && typeof c.lon === 'number';
+
+  return contacts.map((c) => {
+    if (c.phone) return c;
+
+    let match = null;
+
+    const byName = PHONE_INDEX.get(normalizeName(c.name));
+    if (byName && hasCoords(c) && sameCategory(byName.category, c.category)) {
+      // Same name, same category, and actually in the same place.
+      if (haversine(c.lat, c.lon, byName.lat, byName.lon) <= nameMaxKm) match = byName;
+    }
+
+    if (!match && hasCoords(c)) {
+      let bestKm = maxKm;
+      for (const f of facilities) {
+        if (!f.phone) continue;
+        if (!sameCategory(f.category, c.category)) continue;
+        if (!sharesToken(c.name, f.name)) continue;
+        const d = haversine(c.lat, c.lon, f.lat, f.lon);
+        if (d < bestKm) {
+          bestKm = d;
+          match = f;
+        }
+      }
+    }
+
+    if (!match) return c;
+    return {
+      ...c,
+      phone: match.phone,
+      phoneSource: 'bundled directory (not re-verified)',
+      bundledPhoneFor: match.name,
+    };
+  });
+}

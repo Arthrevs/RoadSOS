@@ -12,6 +12,7 @@ import facilities from '../../data/bundled_facilities.json';
 import {
   findNearestFromBundle,
   buildBundledSearchResult,
+  mergeBundledPhones,
   BUNDLED_FACILITY_COUNT,
 } from '../bundledFacilities';
 
@@ -98,5 +99,68 @@ describe('buildBundledSearchResult', () => {
     expect(result.source).toBe('Pre-loaded directory (offline)');
     expect(result.count).toBe(result.contacts.length);
     expect(result.country_code).toBe('IN');
+  });
+});
+
+describe('mergeBundledPhones', () => {
+  it('fills a missing phone from an exact normalised name match', () => {
+    const [out] = mergeBundledPhones([
+      { name: 'Apollo Hospitals Greams Road Chennai', category: 'hospital', lat: 13.0612, lon: 80.2438, phone: null },
+    ]);
+    expect(out.phone).toBe('+91 44 2829 3333');
+    expect(out.phoneSource).toContain('bundled');
+  });
+
+  it('fills a missing phone for the same category and name within 50 m', () => {
+    const [out] = mergeBundledPhones([
+      { name: 'Apollo Hospital (OSM spelling)', category: 'hospital', lat: 13.0613, lon: 80.2439, phone: null },
+    ]);
+    expect(out.phone).toBe('+91 44 2829 3333');
+  });
+
+  it('never gives a hospital its neighbour\'s switchboard', () => {
+    // Regression: Rajiv Gandhi Govt General Hospital is 29 m from this point,
+    // so a distance-only match attached its number to a different hospital.
+    const [out] = mergeBundledPhones([
+      {
+        name: 'Apollo Emergency Medical Centre',
+        category: 'hospital',
+        lat: 13.0826233,
+        lon: 80.2752345,
+        phone: null,
+      },
+    ]);
+    expect(out.phone).toBeNull();
+  });
+
+  it('never overwrites a phone that the live result already has', () => {
+    const [out] = mergeBundledPhones([
+      { name: 'Apollo Hospitals, Greams Road, Chennai', category: 'hospital', lat: 13.0612, lon: 80.2438, phone: '+91 44 0000 0000' },
+    ]);
+    expect(out.phone).toBe('+91 44 0000 0000');
+    expect(out.phoneSource).toBeUndefined();
+  });
+
+  it('leaves a contact alone when nothing matches', () => {
+    const [out] = mergeBundledPhones([
+      // Open ocean: no bundled facility can be within 150 m.
+      { name: 'Some Unlisted Clinic', category: 'hospital', lat: 0, lon: -150, phone: null },
+    ]);
+    expect(out.phone).toBeNull();
+  });
+
+  it('never borrows a same-name hospital from another city', () => {
+    // Regression: a Chennai "Apollo Hospital" with no phone was given the
+    // Bangalore "Apollo Hospital" number 281 km away, because the name matched
+    // and there was no distance check.
+    const [out] = mergeBundledPhones([
+      { name: 'Apollo Hospital', category: 'hospital', lat: 13.0825738, lon: 80.2710331, phone: null },
+    ]);
+    expect(out.phone).toBeNull();
+  });
+
+  it('handles empty input', () => {
+    expect(mergeBundledPhones([])).toEqual([]);
+    expect(mergeBundledPhones(null)).toEqual([]);
   });
 });

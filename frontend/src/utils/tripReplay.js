@@ -44,8 +44,11 @@ export function tripEvents(doc) {
 }
 
 /**
- * Runs the app's crash rule over a whole trip. Every real trip is a
- * non-crash, so each hit is a false alarm.
+ * Runs the app's crash rule over a whole trip.
+ *
+ * `alerts` are events the app would have texted someone about; `candidates`
+ * are speed collapses with no impact evidence, i.e. what the older speed-only
+ * rule would have escalated. Reporting both is the point of the field study.
  */
 export function replayTrip(doc, overrides = {}) {
   const det = createCrashDetector(overrides);
@@ -54,7 +57,10 @@ export function replayTrip(doc, overrides = {}) {
   let km = 0;
   let nightKm = 0;
   let peakG = 0;
+  let lastRuleT = null;
+  let lastAt = null;
   for (const e of tripEvents(doc)) {
+    lastAt = e.at;
     if (e.kind === 'a') {
       if (e.g > peakG) peakG = e.g;
       const h = det.onAccel(e.g, e.at);
@@ -66,16 +72,32 @@ export function replayTrip(doc, overrides = {}) {
     km += step;
     if (step > 0 && isNightAt(f.t, f.lat, f.lon)) nightKm += step;
     prev = f;
-    if (f.speed != null) {
-      const h = det.onGps(f.speed * 3.6, f.t, e.at);
+
+    // Native fixes carry a monotonic stamp; fall back to the GPS time.
+    const ruleT = f.mt != null ? f.mt : f.t;
+    const accurate = f.accuracy == null || f.accuracy <= 50;
+    if (f.speed != null && accurate && (lastRuleT == null || ruleT > lastRuleT)) {
+      lastRuleT = ruleT;
+      const h = det.onGps(f.speed * 3.6, ruleT, e.at);
       if (h) hits.push(h);
     }
+    const expired = det.poll(e.at);
+    if (expired) hits.push(expired);
   }
+  // A candidate created on the last fix still needs to be flushed.
+  if (lastAt != null) {
+    const expired = det.poll(lastAt + 5_000);
+    if (expired) hits.push(expired);
+  }
+
+  const alerts = hits.filter((h) => h.kind !== 'candidate');
+  const candidates = hits.filter((h) => h.kind === 'candidate');
+
   const trip = doc.trip || {};
   const end = trip.endedAt || trip.lastSavedAt || trip.startedAt;
   const hours = Math.max(0, end - trip.startedAt) / 3_600_000;
   const covered = hours > 0 ? Math.max(0, 1 - (trip.gapMs || 0) / (hours * 3_600_000)) : 1;
-  return { trip, km, nightKm, hours, covered, peakG, hits };
+  return { trip, km, nightKm, hours, covered, peakG, hits, alerts, candidates };
 }
 
 /** Totals overall and by vehicle, phone position and rain. */
@@ -84,18 +106,30 @@ export function groupResults(rows) {
   for (const r of rows) {
     const keys = ['all', `vehicle:${r.trip.vehicle}`, `phone:${r.trip.placement}`, `rain:${r.trip.rain ? 'yes' : 'no'}`];
     for (const key of keys) {
-      const g = groups.get(key) || { trips: 0, km: 0, nightKm: 0, hours: 0, hits: 0 };
+      const g = groups.get(key) || {
+        trips: 0,
+        km: 0,
+        nightKm: 0,
+        hours: 0,
+        hits: 0,
+        alerts: 0,
+        candidates: 0,
+      };
       g.trips += 1;
       g.km += r.km;
       g.nightKm += r.nightKm;
       g.hours += r.hours;
-      g.hits += r.hits.length;
+      // `hits` stays the alert count so old reports keep their meaning.
+      g.hits += r.alerts.length;
+      g.alerts += r.alerts.length;
+      g.candidates += r.candidates.length;
       groups.set(key, g);
     }
   }
   for (const g of groups.values()) {
-    g.per100km = g.km > 0 ? (g.hits / g.km) * 100 : null;
-    g.perHour = g.hours > 0 ? g.hits / g.hours : null;
+    g.per100km = g.km > 0 ? (g.alerts / g.km) * 100 : null;
+    g.candidatesPer100km = g.km > 0 ? (g.candidates / g.km) * 100 : null;
+    g.perHour = g.hours > 0 ? g.alerts / g.hours : null;
   }
   return groups;
 }
