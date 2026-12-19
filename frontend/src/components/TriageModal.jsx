@@ -57,7 +57,7 @@ export default function TriageModal({ open, loading, onSubmit, onSkip, location,
       return;
     }
     const plusCode = encodePlusCode(location.lat, location.lon);
-    const message  = buildSosSmsBody({ lat: location.lat, lon: location.lon, plusCode, landmark });
+    const message  = buildSosSmsBody({ lat: location.lat, lon: location.lon, plusCode, landmark, source: location.source });
     const encoded  = encodeURIComponent(message);
     const win = window.open(`https://wa.me/?text=${encoded}`, '_blank');
     setTimeout(() => {
