@@ -41,6 +41,8 @@ export default function CrashAlert({ open, preStopSpeed, onConfirm, onCancel, nu
   const [sosSent, setSosSent]   = useState(null);
   const intervalRef             = useRef(null);
   const scenePhotoRef           = useRef(null);
+  // A capture still running when the alert closes must not reach the next one.
+  const photoRunRef             = useRef(0);
 
   const callNumber = numbers?.ambulance || numbers?.general || '112';
   // Checked when the alert opens so dispatch can stay synchronous: an await
@@ -85,6 +87,8 @@ export default function CrashAlert({ open, preStopSpeed, onConfirm, onCancel, nu
       setPinError(false);
       setSpeaking(false);
       setSosSent(null);
+      photoRunRef.current += 1;
+      scenePhotoRef.current = null;
       return;
     }
 
@@ -146,7 +150,8 @@ export default function CrashAlert({ open, preStopSpeed, onConfirm, onCancel, nu
     setPhase(PHASE.AUTOMATING);
     setSpeaking(true);
     // Capture scene photo when crash is auto-confirmed
-    triggerSOSAlert().then(photo => { scenePhotoRef.current = photo; });
+    const run = photoRunRef.current;
+    triggerSOSAlert().then(photo => { if (run === photoRunRef.current) scenePhotoRef.current = photo; });
     speakText(dispatchText, { lang: i18n.language || 'en' }).finally(() => setSpeaking(false));
     startCountdown(AUTO_SECONDS, () => fireCall());
   }
@@ -526,7 +531,7 @@ export default function CrashAlert({ open, preStopSpeed, onConfirm, onCancel, nu
           <div className="svc-label">{t('dispatcher.select_service')}</div>
           <div className="services">
             {MANUAL_CALLS.map(({ label, num, cls, name }) => (
-              <button key={label} className="svc-row" onClick={(e) => guardedTelDial(e, num, name)}>
+              <a key={label} className="svc-row" href={`tel:${num}`} onClick={(e) => guardedTelDial(e, num, name)}>
                 <div className={`svc-dot dot-${cls}`}></div>
                 <div className={`svc-icon icon-${cls}`}>
                   {cls === 'amb' && <svg width="15" height="15" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>}
@@ -536,7 +541,7 @@ export default function CrashAlert({ open, preStopSpeed, onConfirm, onCancel, nu
                 <span className="svc-name">{label}</span>
                 <span className={`svc-num num-${cls}`}>{num}</span>
                 <div className="svc-arrow"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><polyline points="9 18 15 12 9 6"/></svg></div>
-              </button>
+              </a>
             ))}
           </div>
 

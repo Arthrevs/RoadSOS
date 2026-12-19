@@ -40,9 +40,7 @@ export async function createTrackingSession(location, landmark) {
     if (!res.ok) return null;
     const { token } = await res.json();
     // The tracking page is rendered by the backend
-    const backendBase = import.meta.env.VITE_API_URL
-      || 'https://roadsos-pl3k.onrender.com';
-    return `${backendBase}/track/${token}`;
+    return `${API_BASE}/track/${token}`;
   } catch {
     return null;   // offline, cold start, or timeout
   }

@@ -67,7 +67,7 @@ export async function listTrips() {
   return (trips || []).sort((a, b) => b.startedAt - a.startedAt);
 }
 
-async function chunksFor(tripId) {
+export async function loadChunks(tripId) {
   const chunks = await run(['chunks'], 'readonly', (tx) =>
     requestToPromise(tx.objectStore('chunks').index('tripId').getAll(tripId)),
   );
@@ -96,7 +96,7 @@ export async function exportTrip(tripId) {
   const trips = await listTrips();
   const trip = trips.find((t) => t.id === tripId);
   if (!trip) throw new Error('Trip not found');
-  const chunks = await chunksFor(tripId);
+  const chunks = await loadChunks(tripId);
   return {
     format: 'roadsos-trip/1',
     trip,

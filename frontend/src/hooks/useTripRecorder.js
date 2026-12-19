@@ -4,7 +4,7 @@ import { createCrashDetector, gForceOf, fixUsableForRule } from '../utils/crashD
 import { base64ToFloats, distanceStepM } from '../utils/tripMath';
 import { NativeTripLogger, serviceOptions } from '../utils/nativeTripLogger';
 import { getEmergencyContacts, getMedicalId } from '../utils/medicalId';
-import { saveChunk, saveTrip } from '../utils/tripStore';
+import { saveChunk, saveTrip, loadChunks } from '../utils/tripStore';
 import { holdScreenAwake } from '../utils/wakeLock';
 
 const FLUSH_EVERY_MS = 10_000;
@@ -127,6 +127,9 @@ export function useTripRecorder() {
       s.currentG = g;
       recordTrigger(detectorRef.current.onAccel(g, e.at));
     }
+    // A hard-braking candidate expires by the time of the data, never by the
+    // clock: the impact that confirms it may be in the next batch.
+    if (events.length) recordTrigger(detectorRef.current.poll(events[events.length - 1].at));
     if (chunk.droppedSamples) s.droppedSamples = chunk.droppedSamples;
     // Data arrives in 10 s batches, so the rate comes from the batch itself.
     if (raw.length >= 8) {
@@ -184,7 +187,7 @@ export function useTripRecorder() {
 
   // Wires sensors (browser) and timers to a trip, new or resumed. In the APK
   // the background service does the sensing and the timers drain it.
-  const openSession = useCallback((tripObj, seq) => {
+  const openSession = useCallback((tripObj, seq, earlier = []) => {
     const now = Date.now();
     tripRef.current = tripObj;
     detectorRef.current = createCrashDetector();
@@ -206,6 +209,8 @@ export function useTripRecorder() {
       accOver50: 0,
       accValues: [],
     };
+    // GPS quality covers the whole trip, including what was saved before a resume.
+    for (const chunk of earlier) for (const fix of chunk.gps || []) noteFix(statsRef.current, fix);
     setTrip(tripObj);
 
     const onMotion = (event) => {
@@ -274,8 +279,8 @@ export function useTripRecorder() {
       const nowT = Date.now();
       // A hard-braking candidate expires on time, not on the next GPS fix, so
       // ask the detector here or the event would be lost.
-      const polled = detectorRef.current.poll(nowT);
-      if (polled) recordTrigger(polled);
+      // The Android app gets data in batches and expires candidates there.
+      if (!NativeTripLogger) recordTrigger(detectorRef.current.poll(nowT));
       s.hz = NativeTripLogger
         ? s.nativeHz ?? 0
         : s.hzCount / Math.max(1, (nowT - s.hzStart) / 1000);
@@ -355,8 +360,9 @@ export function useTripRecorder() {
       gapMs: (saved.gapMs || 0) + away,
       resumes: [...(saved.resumes || []), { at: Date.now(), awayMs: away }],
     };
+    const earlier = await loadChunks(saved.id).catch(() => []);
     await saveTrip(tripObj);
-    openSession(tripObj, saved.nextSeq ?? 0);
+    openSession(tripObj, saved.nextSeq ?? 0, earlier);
   }, [openSession]);
 
   /** Closes a trip that cannot be resumed, keeping the data saved so far. */
@@ -443,6 +449,8 @@ export function useTripRecorder() {
       }
     }
     if (tripRef.current) {
+      // No more data is coming, so a waiting candidate is settled now.
+      recordTrigger(detectorRef.current.poll(Number.MAX_SAFE_INTEGER));
       // Time since the last motion event also counts as uncovered.
       const s = statsRef.current;
       if (lastSampleRef.current !== null && Date.now() - lastSampleRef.current > SENSOR_GAP_MS) {
@@ -455,7 +463,7 @@ export function useTripRecorder() {
     setTrip(null);
     setLive(null);
     setServiceAlerts(null);
-  }, [flush, ingestNative]);
+  }, [flush, ingestNative, recordTrigger]);
 
   useEffect(() => () => cleanupRef.current.forEach((fn) => fn()), []);
 

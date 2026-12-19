@@ -44,6 +44,7 @@ USER_AGENT = "RoadSOS/1.2 (+https://github.com/Arthrevs/RoadSOS)"
 # sequential failovers. The old 4 s was far too short for the ~30-subquery
 # emergency search and caused every Overpass call to time out -> empty results.
 OVERPASS_TIMEOUT = 10.0
+SHARED_PHONE_KM = 1.0
 DEDUP_RADIUS_M = 50  # 50-metre clustering radius
 
 CATEGORY_MAP: list[tuple[tuple[str, str], str]] = [
@@ -206,7 +207,7 @@ def _dedupe_smart(items: list[dict]) -> list[dict]:
             if (
                 (same_name and near)
                 or very_near
-                or phones_match(item.get("phone"), kept.get("phone"))
+                or (dist <= SHARED_PHONE_KM and phones_match(item.get("phone"), kept.get("phone")))
             ):
                 is_dup = True
                 break

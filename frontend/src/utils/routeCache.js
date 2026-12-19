@@ -21,6 +21,7 @@
  *   a smooth bar.
  */
 import { searchNearby } from './overpass';
+import { hasContacts } from './searchFallback';
 import { saveSearchResult } from './offlineDB';
 
 const OSRM_URL = 'https://router.project-osrm.org/route/v1/driving';
@@ -108,8 +109,11 @@ export async function prefetchRoute(origin, destination, opts = {}) {
     const timeout = setTimeout(() => controller.abort(), 15000);
     try {
       const data = await searchNearby(lat, lon, controller.signal);
-      saveSearchResult(lat, lon, data);
-      cached += 1;
+      // An empty reply means the map sources were down: keep what is saved.
+      if (hasContacts(data)) {
+        saveSearchResult(lat, lon, data);
+        cached += 1;
+      }
     } catch {
       // Single waypoint failure shouldn't abort the whole trip cache.
     } finally {
@@ -169,8 +173,10 @@ export async function prefetchArea(lat, lon, opts = {}) {
     const timeout = setTimeout(() => controller.abort(), 15000);
     try {
       const data = await searchNearby(points[idx].lat, points[idx].lon, controller.signal);
-      saveSearchResult(points[idx].lat, points[idx].lon, data);
-      cached += 1;
+      if (hasContacts(data)) {
+        saveSearchResult(points[idx].lat, points[idx].lon, data);
+        cached += 1;
+      }
     } catch {
       // one point failing must not abort the whole area cache
     } finally {

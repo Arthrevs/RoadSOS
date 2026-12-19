@@ -176,6 +176,9 @@
   gap: 13px;
   font-family: 'Outfit', sans-serif;
   position: relative;
+  box-sizing: border-box;
+  text-decoration: none;
+  color: inherit;
 }
 .dispatcher-card-wrapper .card-dark  .svc-row:not(:last-child)::after { content:''; position:absolute; bottom:0; left:24px; right:24px; height:1px; background:rgba(255,255,255,0.04); }
 .dispatcher-card-wrapper .card-light .svc-row:not(:last-child)::after { content:''; position:absolute; bottom:0; left:24px; right:24px; height:1px; background:rgba(0,0,0,0.05); }

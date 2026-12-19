@@ -8,7 +8,7 @@
  *   downstream search fails (offline simulation).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { prefetchRoute } from '../routeCache';
+import { prefetchRoute, prefetchArea } from '../routeCache';
 import { QUICK_PICK_CITIES } from '../geocode';
 
 // Mock the live `/search` and OSRM calls so the test is hermetic.
@@ -86,8 +86,8 @@ describe('prefetchRoute', () => {
   it('does not abort when individual waypoint searches fail', async () => {
     // First 2 succeed, next 2 fail
     searchNearby
-      .mockResolvedValueOnce({ contacts: [] })
-      .mockResolvedValueOnce({ contacts: [] })
+      .mockResolvedValueOnce({ contacts: [{ id: 'x' }] })
+      .mockResolvedValueOnce({ contacts: [{ id: 'x' }] })
       .mockRejectedValueOnce(new Error('boom'))
       .mockRejectedValueOnce(new Error('boom'));
 
@@ -99,5 +99,15 @@ describe('prefetchRoute', () => {
 
     expect(result.total).toBe(4);
     expect(result.cached).toBe(2);
+  });
+});
+
+describe('offline prefetch', () => {
+  it('never saves an empty reply over good cached results', async () => {
+    vi.clearAllMocks();
+    searchNearby.mockResolvedValue({ contacts: [] });
+    const result = await prefetchArea(20.3, 85.8);
+    expect(saveSearchResult).not.toHaveBeenCalled();
+    expect(result.cached).toBe(0);
   });
 });

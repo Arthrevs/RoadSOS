@@ -541,6 +541,7 @@ async def search_nearby_places(lat: float, lon: float, region: str | None = None
                 )
 
     sorted_results = sorted(results, key=lambda x: x["distance"])
-    await google_cache.set(cache_key, sorted_results)
+    # Nothing found may mean the queries failed; do not remember that for long.
+    await google_cache.set(cache_key, sorted_results, ttl=None if sorted_results else 60)
     logger.info("Google Places fetched — %s — %d contacts", cache_key, len(sorted_results))
     return sorted_results

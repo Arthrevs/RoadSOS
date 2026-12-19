@@ -75,11 +75,15 @@ def is_dialable(phone: str | None) -> bool:
 
 
 def phones_match(a: str | None, b: str | None) -> bool:
-    """Two phone strings match if their dialable digits match (last 10 digits)."""
+    """Two phone strings match if their dialable digits match (last 10 digits).
+
+    Short helplines (100, 108, 112) are shared by many places, so they never
+    show that two places are the same one.
+    """
     if not a or not b:
         return False
     da = re.sub(r"[^\d]", "", a)
     db = re.sub(r"[^\d]", "", b)
-    if not da or not db:
+    if len(da) < 7 or len(db) < 7:
         return False
     return da[-10:] == db[-10:]

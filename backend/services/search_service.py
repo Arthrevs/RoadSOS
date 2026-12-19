@@ -32,6 +32,7 @@ from fastapi import APIRouter, Depends, Query, Request
 from services import googleplaces_new_service as _google_new
 from services import googleplaces_service as _google_legacy
 from services.care_filter import filter_hospitals
+from services.geo_utils import haversine
 from services.geocoder import reverse_geocode
 from services.health_service import record_search
 from services.nominatim_places import fetch_nominatim
@@ -57,6 +58,11 @@ logger = logging.getLogger(__name__)
 search_router = APIRouter()
 
 
+# How far apart two sources may place what is still one facility.
+SAME_NAME_KM = 0.5
+SAME_PHONE_KM = 1.0
+
+
 def deduplicate(contacts: list[dict]) -> list[dict]:
     """Dedup by phone digits then by lowercased name.
 
@@ -78,7 +84,7 @@ def deduplicate(contacts: list[dict]) -> list[dict]:
         if not name_key:
             continue
 
-        duplicate_of = _find_duplicate(out, name_key, c.get("phone"))
+        duplicate_of = _find_duplicate(out, name_key, c)
         if duplicate_of is not None:
             out[duplicate_of] = _prefer_better_number(out[duplicate_of], c)
             continue
@@ -89,11 +95,21 @@ def deduplicate(contacts: list[dict]) -> list[dict]:
     return out
 
 
-def _find_duplicate(out: list[dict], name_key: str, phone) -> int | None:
+def _km_apart(a: dict, b: dict) -> float:
+    """Distance between two contacts; 0 when either has no position."""
+    points = (a.get("lat"), a.get("lon"), b.get("lat"), b.get("lon"))
+    return 0.0 if None in points else haversine(*points)
+
+
+def _find_duplicate(out: list[dict], name_key: str, contact: dict) -> int | None:
     for index, existing in enumerate(out):
         existing_key = (existing.get("name") or "").lower().strip()
         same_name = existing_key == name_key and not name_key.startswith("unnamed ")
-        if same_name or phones_match(phone, existing.get("phone")):
+        apart = _km_apart(contact, existing)
+        # Chains and shared switchboards repeat names and numbers across town.
+        if (same_name and apart <= SAME_NAME_KM) or (
+            phones_match(contact.get("phone"), existing.get("phone")) and apart <= SAME_PHONE_KM
+        ):
             return index
     return None
 
