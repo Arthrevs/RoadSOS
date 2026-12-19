@@ -1,3 +1,5 @@
+import { watchGps } from '../utils/watchGps';
+import { fixUsableForRule } from '../utils/crashDetector';
 import { useState, useEffect, useRef, useCallback } from 'react';
 
 // ─── GPS acquisition tuning ─────────────────────────────────────────────────
@@ -291,9 +293,10 @@ export function useLocation({ onCrashDetected } = {}) {
   }, []);
 
   const speedHistoryRef      = useRef([]);
-  const watchIdRef           = useRef(null);
+
   const locationRef          = useRef(null);    // always-current location for callbacks
   const crashFiredRef        = useRef(false);   // de-duplicate alerts
+  const preStopSpeedRef = useRef(null);
   const gpsCollapseTimeRef   = useRef(null);    // timestamp of last GPS velocity collapse
   const accelSpikeTimeRef    = useRef(null);    // timestamp of last accelerometer spike
 
@@ -304,7 +307,7 @@ export function useLocation({ onCrashDetected } = {}) {
   const fireCrash = useCallback((trigger) => {
     if (crashFiredRef.current) return;
     crashFiredRef.current = true;
-    onCrashDetected?.({ ...locationRef.current, trigger });
+    onCrashDetected?.({ ...locationRef.current, trigger, preStopSpeedKmh: preStopSpeedRef.current });
     // Reset cooldown so a second genuine crash can still alert
     setTimeout(() => { crashFiredRef.current = false; }, CRASH_COOLDOWN_MS);
   }, [onCrashDetected]);
@@ -339,6 +342,7 @@ export function useLocation({ onCrashDetected } = {}) {
 
     // Sudden collapse from sustained speed: a candidate, not an alert.
     speedHistoryRef.current = [];
+    preStopSpeedRef.current = lastFast.speedKmh;
     gpsCollapseTimeRef.current = Date.now();
 
     const accelTime = accelSpikeTimeRef.current;
@@ -483,8 +487,8 @@ export function useLocation({ onCrashDetected } = {}) {
       { enableHighAccuracy: false, timeout: 3000, maximumAge: 30_000 }
     );
 
-    watchIdRef.current = navigator.geolocation.watchPosition(
-      (pos) => {
+    const stopWatching = watchGps(
+      (pos, fresh) => {
         if (cancelled) return;
         const { latitude, longitude, speed, accuracy } = pos.coords;
         const speedKmh = speed != null ? mpsToKmh(speed) : 0;
@@ -494,6 +498,10 @@ export function useLocation({ onCrashDetected } = {}) {
         //    50× better than the carrier IP location in Guwahati.
         if (gotFirstFixRef.current && accuracy > POOR_ACCURACY_M) return;
 
+        if (fresh && onCrashDetected && Number.isFinite(speed) && speed >= 0 && fixUsableForRule(pos.coords)) {
+          checkVelocityCollapse(speedKmh, pos.timestamp);
+        }
+
         // 2. Distance gate: skip GPS jitter (< 50 m) — but still feed it to
         //    crash detection so a slow walking pace doesn't get rejected.
         const prev = lastReportedRef.current;
@@ -501,10 +509,7 @@ export function useLocation({ onCrashDetected } = {}) {
           const dLat = (latitude - prev.lat) * 111_000;
           const dLon = (longitude - prev.lon) * 111_000 * Math.cos(latitude * Math.PI / 180);
           const distM = Math.sqrt(dLat * dLat + dLon * dLon);
-          if (distM < 50) {
-            if (onCrashDetected && speed != null) checkVelocityCollapse(speedKmh, pos.timestamp);
-            return;
-          }
+          if (distM < 50) return;
         }
 
         // 3. Real GPS fix — commit it.
@@ -525,9 +530,7 @@ export function useLocation({ onCrashDetected } = {}) {
         });
         setLoading(false);
         setError(null);
-        if (onCrashDetected && speed !== null) {
-          checkVelocityCollapse(speedKmh, pos.timestamp);
-        }
+
       },
       async (err) => {
         if (cancelled) return;
@@ -577,9 +580,7 @@ export function useLocation({ onCrashDetected } = {}) {
     return () => {
       cancelled = true;
       clearTimeout(firstFixTimer);
-      if (watchIdRef.current != null) {
-        navigator.geolocation.clearWatch(watchIdRef.current);
-      }
+      stopWatching();
     };
   }, []);
 

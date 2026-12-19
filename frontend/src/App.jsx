@@ -6,15 +6,15 @@ import { useNetwork } from './hooks/useNetwork';
 import { searchNearby } from './utils/overpass';
 import { useBackHandler } from './hooks/useBackHandler';
 import { hasContacts, withServerPlace } from './utils/searchFallback';
-import { triageContacts } from './utils/googlePlaces';
+import { useRetryWhenReady, useServiceSearch } from './hooks/useServiceSearch';
+import { ruleBasedTriage, triageContacts } from './utils/googlePlaces';
 import { annotateContacts, orderHospitalsByCapability } from './utils/hospitalCapability';
 import { saveSearchResult, loadSearchResult, loadNearestCached } from './utils/offlineDB';
 import { getEmergencyNumbers } from './utils/emergencyNumbers';
-import { hasMedicalId, getMedicalIdCompletion } from './utils/medicalId';
+import { hasMedicalId, getMedicalIdCompletion, getEmergencyContacts } from './utils/medicalId';
 import { autoFireSos } from './utils/sosDispatch';
 import { buildBundledSearchResult, mergeBundledPhones } from './utils/bundledFacilities';
 
-import CountryEmergency from './components/CountryEmergency';
 import ContactList from './components/ContactList';
 import SOSButton from './components/SOSButton';
 import TriageModal from './components/TriageModal';
@@ -30,7 +30,7 @@ import PermissionDisclaimer from './components/PermissionDisclaimer';
 import { hasUserChosenLanguage } from './i18n';
 import { requestMotionPermission } from './hooks/useLocation';
 import { DEMO_MODE } from './utils/demoMode';
-import { startBackendWarmup, subscribeBackendStatus } from './utils/backendWarmup';
+import { startBackendWarmup } from './utils/backendWarmup';
 import JudgeTip from './components/JudgeTip';
 import { NativeTripLogger } from './utils/nativeTripLogger';
 
@@ -73,12 +73,14 @@ async function backgroundAlertsActive() {
   }
 }
 
-export default function App() {
+export default function App({ mapTheme = "dark", onToggleTheme }) {
   const { t } = useTranslation();
   const [langPickerOpen, setLangPickerOpen] = useState(() => !hasUserChosenLanguage());
   const [demoIdx, setDemoIdx] = useState(0);
   const [crashOpen, setCrashOpen] = useState(false);
-  const openCrashUnlessServiceWatching = useCallback(() => {
+  const [preStopSpeed, setPreStopSpeed] = useState(null);
+  const openCrashUnlessServiceWatching = useCallback((incident) => {
+    setPreStopSpeed(incident?.preStopSpeedKmh ?? null);
     backgroundAlertsActive().then((active) => { if (!active) setCrashOpen(true); });
   }, []);
   const [cat, setCat] = useState("All");
@@ -103,19 +105,11 @@ export default function App() {
   } = useLocation({ onCrashDetected: openCrashUnlessServiceWatching });
 
   const isOnline = useNetwork();
-  const [mapTheme, setMapTheme] = useState('dark');
 
   // Wake up the Render backend immediately on app load
   useEffect(() => {
     startBackendWarmup();
   }, []);
-
-  // NOTE: the backend-status auto-retry effect lives further down, AFTER
-  // searchHasRealData and searchLat are declared.  Placing it here caused
-  // a Temporal Dead Zone crash because those consts hadn't been
-  // initialised yet when this effect's dependency array was evaluated.
-
-  // (Permissions are now requested via the PermissionDisclaimer banner)
 
   // Listen for SOS dispatch events to open the dispatch screen
   useEffect(() => {
@@ -123,9 +117,18 @@ export default function App() {
       setDispatchedAt(Date.now());
       setDispatchContext({
         isCrash: e.detail?.isCrash || false,
-        reason: e.detail?.reason || null
+        reason: e.detail?.reason || null,
+        request: {
+          receipt: e.detail?.receipt,
+          preStopSpeed: e.detail?.preStopSpeed,
+          priority: e.detail?.priority,
+          injured: e.detail?.injured,
+          blocked: e.detail?.blocked,
+          channel: e.detail?.channel,
+          contacts: e.detail?.contacts,
+        },
       });
-      if (e.detail?.scenePhoto) setScenePhoto(e.detail.scenePhoto);
+      setScenePhoto(e.detail?.scenePhoto ?? null);
       setDispatchOpen(true);
     };
     window.addEventListener('roadsos:sos-sent', onDispatch);
@@ -144,63 +147,27 @@ export default function App() {
   const [searchLoading, setSearchLoading] = useState(false);
   const [searchError, setSearchError] = useState(null);
   const [cachedAt, setCachedAt] = useState(null);
-  // searchRetry increments when the backend warms up after a failed attempt,
-  // triggering a fresh search automatically without the user having to reload.
-  const [searchRetry, setSearchRetry] = useState(0);
-  const searchHasRealData = !!(searchData && !searchData._bundled && !searchData._fallback);
+  const searchHasRealData = !!(searchData && !searchData._bundled && !searchData._fallback && !searchData.cachedAt);
 
   const [triageOpen, setTriageOpen] = useState(false);
   const [triageLoading, setTriageLoading] = useState(false);
-  const [triaged, setTriaged] = useState(false);
-  const [triageOffline, setTriageOffline] = useState(false);
-
-  const searchLat = activeLocation?.lat ?? null;
-  const searchLon = activeLocation?.lon ?? null;
-
-  // Auto-retry search when backend finishes cold-starting.
-  // Render free tier takes 35–55 s to cold-start.  If the first /search
-  // attempt times out before the dyno is ready, the warmup utility will
-  // eventually get a /health 200 and flip status → 'ready'.  At that
-  // point, if we still have no real data, bump searchRetry so the search
-  // effect re-runs against the now-warm backend.
-  useEffect(() => {
-    const unsub = subscribeBackendStatus((status) => {
-      if (status === 'ready' && !searchHasRealData && searchLat != null) {
-        setSearchRetry((n) => n + 1);
-      }
-    });
-    return unsub;
-  }, [searchHasRealData, searchLat]);
-
-  // ── Periodic auto-refresh while stuck on bundled fallback ──
-  // If the user is staring at pre-loaded directory data (network was
-  // flaky, backend was sleeping), retry every 30 s automatically so the
-  // app self-heals without the user reloading.  Cleared the moment real
-  // data arrives — no point burning Render quota when we already have
-  // live results.
-  useEffect(() => {
-    if (searchHasRealData || searchLat == null || !isOnline) return;
-    const id = setInterval(() => {
-      setSearchRetry((n) => n + 1);
-    }, 30_000);
-    return () => clearInterval(id);
-  }, [searchHasRealData, searchLat, isOnline]);
+  const [priority, setPriority] = useState(null);
+  const triaged = !!priority;
+  const [query, refreshServices] = useServiceSearch(activeLocation, searchLoading);
+  useRetryWhenReady(isOnline && !!searchData && !searchHasRealData, refreshServices);
 
   useEffect(() => {
-    if (searchLat == null || searchLon == null) return;
-
+    if (!query) return;
+    const { lat: searchLat, lon: searchLon } = query;
     let cancelled = false;
     setSearchLoading(true);
     setSearchError(null);
     setCachedAt(null);
-    setTriaged(false);
-    setTriageOffline(false);
-
     const controller = new AbortController();
     // 25 s — covers the parallelized backend's worst case (Overpass 5-10 s
     // expansion + concurrent Google phone enrichment 10-15 s) for sparse
     // rural areas like Jonai.  Dense urban searches still return in 2-5 s.
-    // First-load cold start is handled by the retry-on-warmup effect.
+    // Fallback results stay until the server wakes, a manual refresh or movement.
     const hardTimeout = setTimeout(() => controller.abort(), 25_000);
 
     (async () => {
@@ -269,9 +236,7 @@ export default function App() {
     })();
 
     return () => { cancelled = true; controller.abort(); clearTimeout(hardTimeout); };
-  // searchRetry increments when the warmup confirms the backend is ready
-  // after a previous attempt failed — triggers a clean retry automatically.
-  }, [searchLat, searchLon, searchRetry]);
+  }, [query]);
 
   const countryCode = searchData?.country_code || activeLocation?.country_code || 'IN';
 
@@ -281,16 +246,12 @@ export default function App() {
     try {
       // triageContacts never throws — it falls back to client-side rules offline
       const result = await triageContacts(injured, blocking, searchData.contacts);
-      // For an injured person, hospitals checked as able to treat serious
-      // injuries go first; distance alone is not enough.
-      const contacts = injured ? orderHospitalsByCapability(annotateContacts(result.contacts, activeLocation)) : result.contacts;
-      setSearchData(prev => ({ ...prev, contacts, reason: result.reason }));
-      setTriaged(true);
-      setTriageOffline(result._offline === true);
+      // Store the answers independently of GPS and network updates.
+      setPriority({ injured, blocking, source: searchData.contacts, result });
       if (injured || blocking) {
-        autoFireSos(activeLocation, searchData?.landmark, countryCode);
+        const channel = autoFireSos(activeLocation, searchData?.landmark, countryCode);
         window.dispatchEvent(new CustomEvent('roadsos:sos-sent', {
-          detail: { isCrash: true, reason: result.reason }
+          detail: { isCrash: true, reason: result.reason, priority: true, injured, blocked: blocking, channel, contacts: getEmergencyContacts() }
         }));
       }
     } catch {
@@ -302,11 +263,19 @@ export default function App() {
   }, [searchData, activeLocation, countryCode]);
 
   const numbers = getEmergencyNumbers(countryCode);
-  // Badges for checked hospitals, plus checked hospitals the search missed.
-  const shownContacts = useMemo(
-    () => (searchData?.contacts ? annotateContacts(searchData.contacts, activeLocation) : []),
-    [searchData?.contacts, activeLocation],
-  );
+  // Keep the initial ranking. Apply the same answers locally to a refreshed
+  // directory, without another AI request or repeating the SOS side effect.
+  const ranking = useMemo(() => {
+    if (!priority || !searchData?.contacts) return null;
+    return priority.source === searchData.contacts ? priority.result
+      : ruleBasedTriage(priority.injured, priority.blocking, searchData.contacts);
+  }, [priority, searchData]);
+  const triageOffline = ranking?._offline;
+  const shownContacts = useMemo(() => {
+    if (!searchData?.contacts) return [];
+    const annotated = annotateContacts(ranking?.contacts ?? searchData.contacts, activeLocation);
+    return priority?.injured ? orderHospitalsByCapability(annotated) : annotated;
+  }, [searchData, ranking, priority, activeLocation]);
   const topContact = shownContacts[0];
 
   const handleMotionPermissionOnce = useCallback(() => {
@@ -336,7 +305,7 @@ export default function App() {
 
   // Disable background scroll when any full-screen dialog/modal is open
   const isAnyDialogOpen = langPickerOpen || tutorialStep > 0 || medicalOpen || routePlannerOpen || crashOpen || triageOpen || dispatchOpen;
-  
+
   useEffect(() => {
     if (isAnyDialogOpen) {
       document.body.style.overflow = 'hidden';
@@ -369,9 +338,9 @@ export default function App() {
       )}
 
       {/* 🪄 Tutorial Overlay 🪄 */}
-      {tutorialStep > 0 && (
+      {tutorialStep > 0 && !crashOpen && !dispatchOpen && (
         <TutorialOverlay
-          theme={mapTheme}
+          emergencyNumber={numbers?.general}
           onComplete={() => {
             setTutorialStep(0);
             if (isFirstLaunch()) setMedicalOpen(true);
@@ -381,6 +350,8 @@ export default function App() {
 
       {/* ── Map-anchored Hero (replaces old telemetry header + SOS section) ── */}
       <MapHero
+        blocked={isAnyDialogOpen}
+        numbers={numbers}
         location={activeLocation}
         landmark={searchData?.landmark}
         countryCode={countryCode}
@@ -390,16 +361,17 @@ export default function App() {
         isOnline={isOnline}
         gpsLost={gpsLost}
         onFirstTap={handleMotionPermissionOnce}
+        onRefreshServices={refreshServices}
         onPlanTrip={() => setRoutePlannerOpen(true)}
         onMedicalId={() => setMedicalOpen(true)}
         medicalIdCompletion={medicalIdCompletion}
-        onTestCrash={() => setCrashOpen(true)}
+        onTestCrash={() => { setPreStopSpeed(null); setCrashOpen(true); }}
         onLanguagePicker={() => setLangPickerOpen(true)}
         demoMode={DEMO_MODE}
         searchLoading={searchLoading}
         usingFallbackData={!!searchData && !searchHasRealData}
         mapTheme={mapTheme}
-        onToggleTheme={() => setMapTheme(prev => prev === 'dark' ? 'light' : 'dark')}
+        onToggleTheme={onToggleTheme}
         onTutorialStart={() => setTutorialStep(1)}
       />
 
@@ -415,13 +387,6 @@ export default function App() {
           {gpsError} — using national numbers below.
         </div>
       )}
-
-      {/* ── National Emergency ── */}
-      <div className="sec-head">
-        <span className="sec-title">{t('header.emergency_numbers')}</span>
-        <span className="sec-note">{t('header.always_offline')}</span>
-      </div>
-      <CountryEmergency numbers={numbers} contacts={shownContacts} />
 
       {/* ── Nearby Services ── */}
       <div id="nearby-services" className="sec-head" style={{ paddingTop: 22 }}>
@@ -469,8 +434,9 @@ export default function App() {
       )}
 
       <ContactList
+        directorySource={searchData?._bundled ? "Offline directory" : searchData?._fallback ? "Fallback directory" : searchData?.cachedAt ? "Cached directory" : "Nearby search"}
         contacts={shownContacts}
-        loading={searchLoading}
+        loading={searchLoading && !shownContacts.length}
         error={searchError}
         cachedAt={cachedAt}
         cat={cat}
@@ -501,6 +467,7 @@ export default function App() {
       />
 
       <CrashAlert
+        preStopSpeed={preStopSpeed}
         open={crashOpen}
         onConfirm={() => setCrashOpen(false)}
         onCancel={() => setCrashOpen(false)}
@@ -530,7 +497,7 @@ export default function App() {
       {/* ── Full-screen Dispatch Glass overlay (after SOS sent) ── */}
       <DispatchScreen
         open={dispatchOpen}
-        onClose={() => { setDispatchOpen(false); setScenePhoto(null); }}
+        onClose={() => { setDispatchOpen(false); setScenePhoto(null); setDispatchContext({}); }}
         location={activeLocation}
         countryCode={countryCode}
         landmark={searchData?.landmark}
@@ -539,6 +506,7 @@ export default function App() {
         dispatchedAt={dispatchedAt}
         isCrash={dispatchContext.isCrash}
         triageReason={dispatchContext.reason}
+        request={dispatchContext.request}
         scenePhoto={scenePhoto}
       />
       {!langPickerOpen &&

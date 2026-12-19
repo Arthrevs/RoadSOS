@@ -24,6 +24,7 @@
 
         </activity>
 
+        <receiver android:name=".SmsReceipt" android:exported="false" />
         <service
             android:name=".TripService"
             android:exported="false"

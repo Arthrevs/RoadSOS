@@ -1,6 +1,9 @@
+import { getEmergencyNumbers } from "../utils/emergencyNumbers";
+import { L } from '../pilot';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTripRecorder } from '../hooks/useTripRecorder';
 import { useBackHandler } from '../hooks/useBackHandler';
+import { minimizeApp } from '../utils/androidBack';
 import { deleteTrip, exportTrip, listTrips } from '../utils/tripStore';
 import { summarizeTrips, MIN_KM_FOR_RATE } from '../utils/tripMath';
 import { saveExport } from '../utils/tripExport';
@@ -8,6 +11,7 @@ import { NativeTripLogger } from '../utils/nativeTripLogger';
 import { NativeSms } from '../utils/nativeSms';
 import { getEmergencyContacts } from '../utils/medicalId';
 import '../trip-logger.css';
+import '../showcase-trip.css';
 
 // Internal field-testing screen for the team, so it is English-only and kept
 // out of the 48 translated bundles.
@@ -38,6 +42,10 @@ const ROADS = [
   ['mixed', 'Mixed'],
 ];
 
+function optionLabel(options, value) {
+  return options.find(([key]) => key === value)?.[1] ?? value;
+}
+
 const MARKS = ['Hard brake', 'Pothole or bump', 'Phone dropped', 'Rain started', 'Rain stopped'];
 
 function fmtDuration(ms) {
@@ -51,22 +59,68 @@ function fmt(n, digits = 1) {
   return n == null || Number.isNaN(n) ? '—' : n.toFixed(digits);
 }
 
+const shortLabels = {
+  '2w_rider': 'Bike rider', '2w_pillion': 'Pillion', auto: 'Auto', rural: 'Rural',
+  trouser_pocket: 'Trouser pocket', shirt_jacket_pocket: 'Shirt / jacket',
+  bag: 'Bag', mount: 'Mount', hand: 'In hand', seat: 'Seat / tray',
+};
+
 function Select({ label, value, options, onChange }) {
+  const group = options === VEHICLES ? 'vehicle' : options === PLACEMENTS ? 'placement' : 'road';
   return (
-    <label className="tl-field">
-      <span>{label}</span>
-      <select value={value} onChange={(e) => onChange(e.target.value)}>
-        {options.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
-      </select>
-    </label>
+    <fieldset className={'rs-options ' + group}>
+      <legend>{label}</legend>
+      <div className="rs-choices">
+        {options.map(([key, title]) => (
+          <label key={key} className={'rs-choice' + (value === key ? ' chosen' : '')} title={title}>
+            <input type="radio" name={group} value={key} checked={value === key}
+              aria-label={title} onChange={() => onChange(key)} />
+            <span>{L(shortLabels[key] || title)}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
+const checks = {gps:'GPS enabled',location:'Precise location',motion:'Motion sensor',contact:'Emergency contact',sim:'SMS SIM',sms:'SMS permission',notifications:'Notifications',service:'Trip service',unrestricted:'Battery unrestricted'};
+function useProtection(active) {
+  const [status,setStatus]=useState(null);
+  useEffect(()=>{
+    if (!NativeTripLogger || !active) return;
+    let mounted=true;
+    const poll=async()=>{
+      try {
+        const [r,s]=await Promise.all([NativeTripLogger.readiness(),NativeTripLogger.status()]);
+        if(mounted) setStatus({...s,...r,contact:getEmergencyContacts().some(c=>c.phone?.replace(/[^0-9]/g,'').length>=5)});
+      } catch { if(mounted) setStatus(null); }
+    };
+    poll();
+    const id=setInterval(poll,2500);
+    window.addEventListener('focus',poll);
+    return ()=>{mounted=false;clearInterval(id);window.removeEventListener('focus',poll)};
+  },[active]);
+  return status;
+}
+function Checks({status,access}) {
+  return <div className="protect">
+    <strong>{L("Protection")} · {L(!status?'Unknown':Object.keys(checks).every(k=>status[k])?'Checks passed':'Limited')}</strong>
+    <div className="protect-grid">{Object.entries(checks).map(([k,text])=>
+      <span key={k}><b>{status?.[k]===true?'✓':status?.[k]===false?'!':'?'}</b>{L(text)}</span>)}</div>
+    <p>{L("GPS setting only. Check the live fix after starting. Delivery depends on signal.")}</p>
+    <button onClick={access}>{L("Check permissions")}</button>
+  </div>;
+}
+
 function SetupForm({ onStart, error }) {
+  const protect=window.location.hash==='#protect';
+  const status=useProtection(protect);
+  const [warning,setWarning]=useState('');
+  const [busy,setBusy]=useState(false);
   const [meta, setMeta] = useState(() => {
     const defaults = { vehicle: '2w_rider', placement: 'trouser_pocket', road: 'mixed', rain: false, tester: '', notes: '' };
     try {
-      return { ...defaults, ...JSON.parse(localStorage.getItem('roadsos:trip-meta')) };
+      return { ...defaults, ...JSON.parse(localStorage.getItem('roadsos:trip-meta')), realAlerts:false };
     } catch {
       return defaults;
     }
@@ -75,51 +129,60 @@ function SetupForm({ onStart, error }) {
 
   const contactCount = NativeTripLogger ? getEmergencyContacts().length : 0;
 
+  const canStart = s => s && !s.running && Object.keys(checks).every(k => k==='unrestricted' || s[k]);
+  async function access(){
+    try {
+      setWarning('');
+      await NativeTripLogger.prepare();
+      await NativeSms.requestAccess();
+    } catch { setWarning(L('Permissions unavailable')); }
+  }
   const begin = async () => {
-    // Real alerts never carry over to the next trip: each one is a choice.
-    try { localStorage.setItem('roadsos:trip-meta', JSON.stringify({ ...meta, notes: '', realAlerts: false })); } catch { /* ignore */ }
-    if (meta.realAlerts && NativeSms) {
-      const access = await NativeSms.requestAccess().catch(() => ({ granted: false }));
-      if (!access.granted) {
-        onStart({ ...meta, realAlerts: false });
-        return;
+    if(busy) return;
+    setBusy(true);
+    try {
+      if(NativeTripLogger && (await NativeTripLogger.status()).running){
+        setWarning('A trip is already running. Resume the saved trip.');return;
       }
-    }
-    onStart(meta);
+      if(protect){
+        const fresh=await NativeTripLogger.readiness();
+        const service=await NativeTripLogger.status();
+        if(!meta.realAlerts || !canStart({...fresh,...service,contact:status?.contact})) {
+          setWarning(L('Check permissions'));return;
+        }
+      }
+      try {localStorage.setItem('roadsos:trip-meta',JSON.stringify({...meta,notes:'',realAlerts:false}));}catch{}
+      await onStart({...meta,realAlerts:protect && !!meta.realAlerts});
+    } catch(e){setWarning(e.message || L('Permissions unavailable'))}
+    finally {setBusy(false)}
   };
-
   return (
     <div className="tl-card">
-      <h2>New trip</h2>
-      <p className="tl-hint">
-        {NativeTripLogger
-          ? 'Set this up before you move. The screen can be off; a notification shows while it logs.'
-          : 'Set this up before you move. Keep the app open with the screen on and the phone charging.'}{' '}
-        Never touch the phone while riding or driving.
-      </p>
-      {NativeTripLogger && (
-        <p className="tl-hint">
-          OnePlus and some other phones stop background apps. Once, set RoadSOS Field Test to
-          &quot;Don&apos;t optimise&quot;:{' '}
-          <button onClick={() => NativeTripLogger.openBatterySettings()}>Battery settings</button>
-        </p>
-      )}
-      <Select label="Vehicle" value={meta.vehicle} options={VEHICLES} onChange={set('vehicle')} />
-      <Select label="Where the phone is" value={meta.placement} options={PLACEMENTS} onChange={set('placement')} />
-      <Select label="Mostly on" value={meta.road} options={ROADS} onChange={set('road')} />
+      <h2>{L(protect?'Protected trip':'Trip logger')}</h2>
+      <p className="tl-hint tl-intro">{L(protect?'Set up only when parked.':'Recording only · Alerts off')}</p>
+      {protect && <Checks status={status} access={access}/>}
+      {warning && <p className="tl-error">{warning}</p>}
+      {protect && !contactCount && <p>{L("Add a contact in Medical ID first.")}</p>}
+      {!protect && <>
+      <Select label={L("Vehicle")} value={meta.vehicle} options={VEHICLES} onChange={set('vehicle')} />
+      <Select label={L("Phone position")} value={meta.placement} options={PLACEMENTS} onChange={set('placement')} />
+      <Select label={L("Road type")} value={meta.road} options={ROADS} onChange={set('road')} />
       <label className="tl-field tl-check">
         <input type="checkbox" checked={meta.rain} onChange={(e) => set('rain')(e.target.checked)} />
-        <span>Raining at the start</span>
+        <span>{L('Raining at departure')}</span>
       </label>
-      <label className="tl-field">
-        <span>Tester name or initials</span>
-        <input value={meta.tester} onChange={(e) => set('tester')(e.target.value)} maxLength={20} />
-      </label>
-      <label className="tl-field">
-        <span>Notes (route, phone model)</span>
-        <input value={meta.notes} onChange={(e) => set('notes')(e.target.value)} maxLength={200} />
-      </label>
-      {NativeTripLogger && (
+      <div className="meta">
+        <label className="tl-field">
+          <span>{L('Tester')}</span>
+          <input placeholder="Initials" value={meta.tester} onChange={(e) => set('tester')(e.target.value)} maxLength={20} />
+        </label>
+        <label className="tl-field">
+          <span>{L('Trip notes')}</span>
+          <input placeholder="Route, phone model" value={meta.notes} onChange={(e) => set('notes')(e.target.value)} maxLength={200} />
+        </label>
+      </div>
+      </>}
+      {protect && NativeTripLogger && (
         <label className="tl-field tl-check tl-real">
           <input
             type="checkbox"
@@ -128,20 +191,26 @@ function SetupForm({ onStart, error }) {
             onChange={(e) => set('realAlerts')(e.target.checked)}
           />
           <span>
-            Send real alerts to my emergency contacts on this trip.{' '}
+            <strong>{L('Send real SMS alerts')}</strong>
             {contactCount === 0
-              ? 'Add contacts in the RoadSOS app (ID button) first.'
-              : `A sudden stop sounds an alarm; if you do not tap I'm OK within 30 s, ${contactCount} contact(s) get an SMS with your location. Leave this off for test trips.`}
+              ? L('Add a contact in Medical ID first.')
+              : L('After a suspected crash, cancel in 30 seconds or the phone will try to text your contacts.')}
           </span>
         </label>
       )}
       {error && <p className="tl-error">{error}</p>}
-      <button className="tl-primary" onClick={begin}>Start logging</button>
+      <button className="tl-primary" disabled={busy || (protect && (!meta.realAlerts || !canStart(status)))} onClick={begin}>{L(protect?"Start protected trip":"Start logging")}</button>
+      {NativeTripLogger && <div className="tl-battery">
+        <p>{L('Allow background use to log with the screen off. Check the notification.')}</p>
+        <button onClick={() => NativeTripLogger.openBatterySettings()}>{L('Battery settings')}</button>
+      </div>}
     </div>
   );
 }
 
 function LiveView({ trip, live, screenAwake, serviceAlerts, onMark, onStop }) {
+  const state=useProtection(true);
+  const numbers=getEmergencyNumbers(sessionStorage.getItem("pilot-country") || "IN");
   const [confirmStop, setConfirmStop] = useState(false);
   useBackHandler(confirmStop, () => setConfirmStop(false));
   const triggers = live?.triggers || [];
@@ -152,12 +221,16 @@ function LiveView({ trip, live, screenAwake, serviceAlerts, onMark, onStop }) {
   const mismatch = serviceAlerts != null && !!trip?.realAlerts !== serviceAlerts;
   return (
     <div className="tl-card tl-live">
-      <div className="tl-status">
-        <span className="tl-dot" />{' '}
-        {trip?.realAlerts
-          ? 'Logging · REAL ALERTS ON: a crash impact texts your contacts unless cancelled'
-          : 'Logging · record only, no alerts are sent'}
+      <div className={state?.running && state.alerts && !state.limited ? 'tl-status armed':'tl-status'}>
+        {L(!state?.running?'Service unconfirmed':state.alerts && state.limited?'Limited':state.alerts?'Monitoring · SMS enabled':'Recording only · Alerts off')}
       </div>
+      {state?.running && state.alerts && <div className="protect" aria-live="polite">
+        <strong>{L(!state.limited && Object.keys(checks).every(k=>state[k])?'Checks passed':'Limited')}</strong>
+        {state.lastAlert && <p>SMS · {L(state.lastAlert.state)}</p>}
+        {state.lastAlert && state.receipts?.map((v,i)=><p key={i}>{L('Contact')} {i+1} · {L(v)}</p>)}
+        <p>{L('Delivery does not confirm help.')}</p>
+      </div>}
+      {state?.running && state.gpsUsable === false && <p role="status" className="tl-error">Waiting for GPS speed with accuracy of 25 m or better. Crash detection limited.</p>}
       {mismatch && (
         <p className="tl-error">
           Warning: the background service reports alerts {serviceAlerts ? 'ON' : 'OFF'}, which does not
@@ -167,22 +240,25 @@ function LiveView({ trip, live, screenAwake, serviceAlerts, onMark, onStop }) {
       {!screenAwake && (
         <p className="tl-error">Screen may turn off. Keep this page open or logging will pause.</p>
       )}
+      <div className="pilot-row">
+        {[...new Set([numbers?.ambulance,numbers?.general].filter(Boolean))].map(n=><a key={n} className="pilot-wide" href={"tel:"+n}>{L("Emergency")} · {n}</a>)}
+      </div>
       <div className="tl-grid">
-        <div><b>{fmtDuration(live?.elapsedMs || 0)}</b><span>time</span></div>
-        <div><b>{fmt(live?.km, 2)}</b><span>km</span></div>
-        <div><b>{live?.speedUnreliable ? '—' : fmt(live?.speedKmh, 0)}</b><span>km/h</span></div>
-        <div><b>{fmt(live?.accuracy, 0)}</b><span>GPS ± m</span></div>
-        <div><b>{fmt(live?.hz, 0)}</b><span>motion Hz</span></div>
-        <div><b>{fmt(live?.currentG, 1)}</b><span>now g</span></div>
-        <div><b>{fmt(live?.peakG, 1)}</b><span>peak g</span></div>
+        <div><b>{fmtDuration(live?.elapsedMs || 0)}</b><span>{L('Elapsed')}</span></div>
+        <div><b>{fmt(live?.km, 2)}</b><span>Distance · km</span></div>
+        <div><b>{live?.speedUnreliable ? '—' : fmt(live?.speedKmh, 0)}</b><span>Speed · km/h</span></div>
+        <div><b>{fmt(live?.accuracy, 0)}</b><span>GPS · ± m</span></div>
+        <div><b>{fmt(live?.hz, 0)}</b><span>Motion · Hz</span></div>
+        <div><b>{fmt(live?.currentG, 1)}</b><span>Current · g</span></div>
+        <div><b>{fmt(live?.peakG, 1)}</b><span>Peak · g</span></div>
         <div>
           <b>{live?.coverage == null ? '—' : `${Math.round(live.coverage * 100)}%`}</b>
-          <span>sensed</span>
+          <span>{L('Coverage')}</span>
         </div>
         <div className={alerts.length ? 'tl-warn' : ''}>
-          <b>{alerts.length}</b><span>would alert</span>
+          <b>{alerts.length}</b><span>Potential alerts</span>
         </div>
-        <div><b>{candidates}</b><span>hard braking</span></div>
+        <div><b>{candidates}</b><span>{L('Hard brakes')}</span></div>
       </div>
       {live?.speedUnreliable && (
         <p className="tl-hint">Speed hidden: this GPS fix is too inaccurate to trust.</p>
@@ -197,18 +273,18 @@ function LiveView({ trip, live, screenAwake, serviceAlerts, onMark, onStop }) {
           ))}
         </ul>
       )}
-      <p className="tl-hint">Passengers only: tap when something happens, so we can check the alerts later.</p>
+      <p className="tl-hint">{L('Mark an event · Passengers only')}</p>
       <div className="tl-marks">
-        {MARKS.map((m) => <button key={m} onClick={() => onMark(m)}>{m}</button>)}
+        {MARKS.map((m) => <button key={m} onClick={() => onMark(m)}>{L(m)}</button>)}
       </div>
-      <p className="tl-hint">{trip.vehicle} · {trip.placement} · {trip.road}</p>
+      <p className="tl-hint">{optionLabel(VEHICLES, trip.vehicle)} · {optionLabel(PLACEMENTS, trip.placement)} · {optionLabel(ROADS, trip.road)}</p>
       {confirmStop ? (
         <div className="tl-row">
-          <button className="tl-danger" onClick={onStop}>Yes, end trip</button>
-          <button onClick={() => setConfirmStop(false)}>Keep logging</button>
+          <button className="tl-danger" onClick={onStop}>{L('Yes, end trip')}</button>
+          <button onClick={() => setConfirmStop(false)}>{L('Keep logging')}</button>
         </div>
       ) : (
-        <button className="tl-primary" onClick={() => setConfirmStop(true)}>End trip</button>
+        <button className="tl-primary" onClick={() => setConfirmStop(true)}>{L('End trip')}</button>
       )}
     </div>
   );
@@ -238,27 +314,29 @@ function TripList({ trips, onRefresh, onResume, onFinish }) {
   };
 
   return (
-    <div className="tl-card">
-      <h2>Logged trips</h2>
-      <p className="tl-summary">
-        {total.trips} trips · {fmt(total.km, 1)} km · {fmt(total.hours, 1)} h ·{' '}
-        {total.alerts} confirmed alert(s) · {total.candidates} hard-braking ·{' '}
-        {total.rateReliable ? `${fmt(total.per100km, 2)} per 100 km` : `per 100 km needs ${MIN_KM_FOR_RATE} km`}
-      </p>
-      <p className="tl-hint">
-        Only confirmed alerts count as false alarms. A hard-braking record is a speed drop with no
-        impact evidence; it is kept so we can report how often the old speed-only rule would have texted
-        someone. Unusable trips (poor GPS) still appear, flagged below.
-      </p>
+    <div className="tl-card tl-history">
+      <h2>{L('Logged trips')}</h2>
+      {trips.length > 0 && (
+        <div className="tl-help">
+          <p className="tl-summary">
+            {total.trips} trips · {fmt(total.km, 1)} km · {fmt(total.hours, 1)} h ·{' '}
+            {total.alerts} sensor trigger(s) · {total.candidates} hard-braking ·{' '}
+            {total.rateReliable ? `${fmt(total.per100km, 2)} per 100 km` : `per 100 km needs ${MIN_KM_FOR_RATE} km`}
+          </p>
+          <p className="tl-hint">
+            Review each trigger before calling it a false alarm. Hard braking is counted separately.
+          </p>
+        </div>
+      )}
       {message && <p className="tl-hint">{message}</p>}
-      {trips.length === 0 && <p className="tl-hint">No trips yet.</p>}
+      {trips.length === 0 && <p className="tl-hint">{L('Your completed trips will appear here.')}</p>}
       <ul className="tl-trips">
         {trips.map((t) => (
           <li key={t.id}>
             <div>
               <b>{new Date(t.startedAt).toLocaleString()}</b>
               <span>
-                {t.vehicle} · {t.placement} · {fmt((t.distanceM || 0) / 1000, 1)} km ·{' '}
+                {optionLabel(VEHICLES, t.vehicle)} · {optionLabel(PLACEMENTS, t.placement)} · {fmt((t.distanceM || 0) / 1000, 1)} km ·{' '}
                 {fmtDuration((t.endedAt || t.lastSavedAt || t.startedAt) - t.startedAt)} ·{' '}
                 {t.alertCount ?? t.triggerCount ?? 0} alert(s)
                 {t.candidateCount ? ` · ${t.candidateCount} hard-braking` : ''}
@@ -268,15 +346,15 @@ function TripList({ trips, onRefresh, onResume, onFinish }) {
             </div>
             {!t.endedAt && (
               <div className="tl-row">
-                <button className="tl-primary-sm" onClick={() => onResume(t)}>Resume logging</button>
-                <button onClick={async () => { await onFinish(t); onRefresh(); }}>End it here</button>
+                <button className="tl-primary-sm" onClick={() => {if(!t.realAlerts || window.confirm(L("Resume with real SMS alerts?"))) onResume(t)}}>{L('Resume logging')}</button>
+                <button onClick={async () => { await onFinish(t); onRefresh(); }}>{L('End it here')}</button>
               </div>
             )}
             <div className="tl-row">
               <button onClick={() => doExport(t.id)} disabled={busy === t.id}>
-                {busy === t.id ? 'Exporting…' : 'Export'}
+                {busy === t.id ? L('Exporting…') : L('Export')}
               </button>
-              <button className="tl-danger" onClick={() => doDelete(t.id)}>Delete</button>
+              <button className="tl-danger" onClick={() => doDelete(t.id)}>{L('Delete')}</button>
             </div>
           </li>
         ))}
@@ -285,8 +363,11 @@ function TripList({ trips, onRefresh, onResume, onFinish }) {
   );
 }
 
-export default function TripLogger() {
+export default function TripLogger({ modeButton }) {
   const { trip, live, screenAwake, error, serviceAlerts, start, stop, mark, resume, finishSaved } = useTripRecorder();
+  // Leaving this screen detaches it from the running trip, which then shows as
+  // interrupted. Back puts the app in the background instead.
+  useBackHandler(!!trip, minimizeApp);
   const [trips, setTrips] = useState([]);
 
   const refresh = useCallback(() => {
@@ -303,8 +384,9 @@ export default function TripLogger() {
   return (
     <div className="tl-page">
       <header className="tl-header">
-        <h1>RoadSOS trip logger</h1>
-        <p>Field test of crash detection on real roads</p>
+        <h1>RoadSOS</h1>
+        <p>{L(window.location.hash==='#protect'?'Protection':'Research')}</p>
+        {modeButton}
         {!trip && (
           <button
             onClick={() => {
@@ -315,7 +397,7 @@ export default function TripLogger() {
               }
             }}
           >
-            Open RoadSOS app
+            {L('Open SOS app')}
           </button>
         )}
       </header>
@@ -330,7 +412,7 @@ export default function TripLogger() {
             </div>
           )}
           <SetupForm onStart={start} error={error} />
-          <TripList trips={trips} onRefresh={refresh} onResume={resume} onFinish={finishSaved} />
+          {(window.location.hash!=='#protect' || trips.some(t=>!t.endedAt)) && <TripList trips={trips} onRefresh={refresh} onResume={resume} onFinish={finishSaved} />}
         </>
       )}
     </div>

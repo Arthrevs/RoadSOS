@@ -20,8 +20,8 @@ export default defineConfig(({ mode }) => ({
         name: 'RoadSOS',
         short_name: 'RoadSOS',
         description: 'Emergency contact finder for road accidents. Works offline.',
-        theme_color: '#c0392b',
-        background_color: '#1a1a2e',
+        theme_color: '#080808',
+        background_color: '#080808',
         display: 'standalone',
         start_url: '/',
         icons: [

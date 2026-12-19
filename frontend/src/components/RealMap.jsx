@@ -1,16 +1,15 @@
+import { L as translated } from '../pilot';
 import React, { useEffect, useRef, useState, useMemo, useCallback } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, Polyline, useMap, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Polyline, useMap } from 'react-leaflet';
 import { useTranslation } from 'react-i18next';
-import { Loader2, Navigation, X } from 'lucide-react';
+import { Maximize2, Minimize2, Plus, Minus, LocateFixed, Navigation, X } from 'lucide-react';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import ContactCard from './ContactCard';
 
 /**
  * Real GPS-anchored map using Leaflet + OpenStreetMap tiles.
  *
- * Tile provider: CartoDB Dark Matter (free, no API key, matches our dark
- * theme). The tiles cover the entire globe — every country, every ocean.
+ * Tile provider: Esri Gray Canvas (light and dark). The tiles cover the entire globe — every country, every ocean.
  * OpenStreetMap tile data shows boundaries appropriate to the user's location.
  * Attribution is legally required for OSM — rendered in bottom-right at
  * small size.
@@ -46,16 +45,6 @@ function buildUserIcon(gpsLost) {
   });
 }
 
-/** Blue destination dot for a free map tap (markers use their own pin). */
-function buildDestinationIcon() {
-  return L.divIcon({
-    className: 'rs-dest-marker',
-    html: '<div class="rs-dest-pin"></div>',
-    iconSize: [18, 18],
-    iconAnchor: [9, 9],
-  });
-}
-
 /** Flat service marker: neutral pin + small glyph; red only for medical. */
 function buildServiceIcon(contact) {
   const cat = (contact.category || 'repair').toLowerCase();
@@ -77,11 +66,11 @@ function MapRecenter({ lat, lon, zoom, markers = [] }) {
 
   useEffect(() => {
     if (lat == null || lon == null) return;
-    
+
     const distLat = Math.abs(lat - (lastLocation.current.lat || 0));
     const distLon = Math.abs(lon - (lastLocation.current.lon || 0));
     const isBigJump = lastLocation.current.lat === null || (distLat > 0.005 || distLon > 0.005);
-    
+
     const markersSig = markers.map(m => m.id || `${m.lat},${m.lon}`).join(',');
     const markersChanged = markersSig !== lastMarkersSignature.current;
 
@@ -96,24 +85,23 @@ function MapRecenter({ lat, lon, zoom, markers = [] }) {
           maxDeltaLat = Math.max(maxDeltaLat, Math.abs(m.lat - lat));
           maxDeltaLon = Math.max(maxDeltaLon, Math.abs(m.lon - lon));
         });
-        
+
         // Ensure some minimum delta so it doesn't zoom infinitely if a marker is exactly at user location
         maxDeltaLat = Math.max(maxDeltaLat, 0.002);
         maxDeltaLon = Math.max(maxDeltaLon, 0.002);
-        
+
         const bounds = L.latLngBounds(
           [lat - maxDeltaLat, lon - maxDeltaLon],
           [lat + maxDeltaLat, lon + maxDeltaLon]
         );
-        
+
         map.fitBounds(bounds, {
-          padding: [50, 50],
+          padding: [63, 45],
           maxZoom: zoom,
-          animate: true,
-          duration: 0.6
+          animate: false,
         });
       } else {
-        map.setView([lat, lon], zoom, { animate: true, duration: 0.6 });
+        map.setView([lat, lon], zoom, { animate: false });
       }
     }
   }, [lat, lon, zoom, markers, map]);
@@ -126,32 +114,20 @@ function MapRecenter({ lat, lon, zoom, markers = [] }) {
 function MapResizer() {
   const map = useMap();
   useEffect(() => {
-    // Invalidate size on mount to catch any immediate layout shifts
-    setTimeout(() => map.invalidateSize(), 50);
-    setTimeout(() => map.invalidateSize(), 300);
-    
-    // Watch the container for subsequent resizes
-    const mapContainer = map.getContainer();
-    if (!mapContainer || !window.ResizeObserver) return;
-    
-    const observer = new ResizeObserver(() => {
-      // Use requestAnimationFrame to avoid ResizeObserver loop limit errors
-      requestAnimationFrame(() => {
-        map.invalidateSize();
-      });
-    });
-    observer.observe(mapContainer);
-    
-    return () => observer.disconnect();
+    map.attributionControl?.setPrefix(false);
+    let frame;
+    const resize = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => map.invalidateSize({ animate: false }));
+    };
+    resize();
+    const observer = window.ResizeObserver && new ResizeObserver(resize);
+    observer?.observe(map.getContainer());
+    return () => {
+      observer?.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [map]);
-  return null;
-}
-
-/** Forwards map-background taps with their coordinates for route lookup. */
-function MapClickHandler({ onMapClick }) {
-  useMapEvents({
-    click: (e) => onMapClick?.(e.latlng),
-  });
   return null;
 }
 
@@ -165,11 +141,10 @@ function RouteFitter({ route }) {
     const bounds = L.latLngBounds(route.polyline);
     if (!bounds.isValid()) return;
     map.fitBounds(bounds, {
-      paddingTopLeft: [36, 110],
-      paddingBottomRight: [36, 170],
+      paddingTopLeft: [48, 61],
+      paddingBottomRight: [65, 39],
       maxZoom: 16,
-      animate: true,
-      duration: 0.6,
+      animate: false,
     });
   }, [route, map]);
   return null;
@@ -221,7 +196,6 @@ const RealMap = React.forwardRef(function RealMap(
     route = null,
     onRouteTo,
     onClearRoute,
-    onToggleSidebar
   },
   externalRef
 ) {
@@ -237,7 +211,7 @@ const RealMap = React.forwardRef(function RealMap(
   const hasGps = location?.lat != null && location?.lon != null;
 
   const userIcon = useMemo(() => buildUserIcon(gpsLost), [gpsLost]);
-  const destinationIcon = useMemo(() => buildDestinationIcon(), []);
+  const [expanded, setExpanded] = useState(false);
   const serviceMarkers = useMemo(
     () =>
       contacts
@@ -250,58 +224,35 @@ const RealMap = React.forwardRef(function RealMap(
     const cId = contact.id || `${contact.lat},${contact.lon}`;
     const map = internalMapRef.current;
     if (!map) return;
-    
+
     // If same marker tapped again, toggle it and its route off
     if (activeMarkerId === cId) {
       setActiveMarkerId(null);
       onClearRoute?.();
       if (preTapViewRef.current) {
-        map.setView(preTapViewRef.current.center, preTapViewRef.current.zoom, { animate: true, duration: 0.5 });
+        map.setView(preTapViewRef.current.center, preTapViewRef.current.zoom, { animate: false });
         preTapViewRef.current = null;
       }
       return;
     }
-    
+
     // Save current map state before any changes
     if (!preTapViewRef.current) {
       preTapViewRef.current = { center: map.getCenter(), zoom: map.getZoom() };
     }
-    
-    setActiveMarkerId(cId);
-    onRouteTo?.({
-      id: cId,
-      name: contact.name || null,
-      lat: contact.lat,
-      lon: contact.lon,
-      category: contact.category,
-    });
-    // Zoom in by 1 level (brings marker closer to user's view)
-    const targetZoom = Math.min(map.getMaxZoom() || 18, map.getZoom() + 1);
-    
-    map.setView([contact.lat, contact.lon], targetZoom, { animate: true, duration: 0.5 });
-  }, [activeMarkerId, onClearRoute, onRouteTo]);
 
-  const handleMapClick = useCallback((latlng) => {
-    if (!latlng) return;
-    setActiveMarkerId(null);
-    preTapViewRef.current = null;
-    onRouteTo?.({
-      id: `map:${latlng.lat.toFixed(5)},${latlng.lng.toFixed(5)}`,
-      name: null,
-      lat: latlng.lat,
-      lon: latlng.lng,
-      pinned: true,
-    });
-  }, [onRouteTo]);
+    setActiveMarkerId(cId);
+    onRouteTo?.({ ...contact, id: cId });
+  }, [activeMarkerId, onClearRoute, onRouteTo]);
 
   const handleClearRoute = useCallback(() => {
     setActiveMarkerId(null);
-    internalMapRef.current?.closePopup();
+    preTapViewRef.current = null;
     onClearRoute?.();
   }, [onClearRoute]);
 
   return (
-    <div className={`rs-real-map ${tilesLoaded ? 'is-loaded' : 'is-loading'}`}>
+    <div className={`rs-real-map ${expanded ? 'rs-big' : ''} ${tilesLoaded ? 'is-loaded' : 'is-loading'}`}>
       {/* Loading shimmer — fades out once tiles render */}
       {!tilesLoaded && (
         <div className="rs-map-skeleton" aria-hidden="true">
@@ -351,7 +302,6 @@ const RealMap = React.forwardRef(function RealMap(
 
         <MapResizer />
         <MapRecenter lat={lat} lon={lon} zoom={hasGps ? zoom : 4} markers={serviceMarkers} />
-        <MapClickHandler onMapClick={handleMapClick} />
         <RouteFitter route={route} />
 
         {hasGps && (
@@ -364,24 +314,15 @@ const RealMap = React.forwardRef(function RealMap(
           <>
             <Polyline
               positions={route.polyline}
-              pathOptions={{ color: '#ffffff', weight: 9, opacity: 0.8, lineCap: 'round', lineJoin: 'round' }}
+              pathOptions={{ color: '#0049b8', weight: 7, opacity: 0.93, lineCap: 'round', lineJoin: 'round' }}
               interactive={false}
             />
             <Polyline
               positions={route.polyline}
-              pathOptions={{ color: '#2563eb', weight: 5, opacity: 1, lineCap: 'round', lineJoin: 'round' }}
+              pathOptions={{ color: '#0095ff', weight: 4.4, opacity: 1, lineCap: 'round', lineJoin: 'round' }}
               interactive={false}
             />
           </>
-        )}
-
-        {route?.dest?.pinned && Number.isFinite(Number(route.dest.lat)) && (
-          <Marker
-            position={[Number(route.dest.lat), Number(route.dest.lon)]}
-            icon={destinationIcon}
-            interactive={false}
-            zIndexOffset={900}
-          />
         )}
 
         {serviceMarkers.map((c) => {
@@ -396,131 +337,48 @@ const RealMap = React.forwardRef(function RealMap(
                   click: () => handleMarkerClick(c),
                 }}
               >
-                <Popup className="rs-custom-popup">
-                  <ContactCard contact={c} isLast={true} variant="popup" />
-                </Popup>
               </Marker>
             </React.Fragment>
           );
         })}
       </MapContainer>
-
-      {route && (() => {
-        const destLabel = route.dest?.name || t('route.pinned', 'Pinned location');
-        const distText = formatDistance(route.distance_m);
-        const timeText = formatDuration(route.duration_s);
-        const hasSummary = distText || timeText;
-        return (
-          <div
-            className={`rs-route-card rs-route-card--${route.status}`}
-            role="status"
-            aria-live="polite"
-          >
-            <div className="rs-route-icon" aria-hidden="true">
-              {route.status === 'loading' ? (
-                <Loader2 size={17} className="rs-route-spin" />
-              ) : (
-                <Navigation size={17} />
-              )}
+      {route?.dest && (
+        <div className="rs-stat">
+          <div aria-live="polite">
+            <div className="rs-short" title={route.dest.name}>
+              {(route.dest.name || 'Destination').split(/[,|(]/)[0].trim() || route.dest.name}
             </div>
-            <div className="rs-route-text">
-              <div className="rs-route-title">
-                {route.status === 'loading' && t('route.loading', 'Loading route…')}
-                {route.status === 'error' && t('route.unavailable', 'Route unavailable')}
-                {route.status === 'ok' && (
-                  hasSummary
-                    ? [distText, timeText].filter(Boolean).join(' · ')
-                    : t('actions.directions', 'Directions')
-                )}
-              </div>
-              <div className="rs-route-sub">
-                {destLabel}
-                {route.status === 'ok' && route.source && (
-                  <> · {t('route.via', { source: route.source })}</>
-                )}
-              </div>
+            <div className="rs-metrics">
+              {route.status === 'loading' ? t('route.loading', 'Loading route...')
+                : route.status === 'error' ? t('route.unavailable', 'Route unavailable')
+                : [formatDistance(route.distance_m), formatDuration(route.duration_s)].filter(Boolean).join(' · ')
+                  || t('route.unavailable', 'Route unavailable')}
             </div>
-            <button
-              type="button"
-              className="rs-route-close"
-              onClick={handleClearRoute}
-              aria-label={t('common.close', 'Close')}
-              title={t('common.close', 'Close')}
-            >
-              <X size={15} />
-            </button>
           </div>
-        );
-      })()}
-
-      {/* Custom Zoom Panel Overlay */}
-      {draggable && (
-        <div className="rs-zoom-panel">
-          <button 
-            className="rs-zoom-btn" 
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); if(internalMapRef.current) internalMapRef.current.zoomIn(); }}
-          >
-            +
-          </button>
-          <button 
-            className="rs-zoom-btn" 
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); if(internalMapRef.current) internalMapRef.current.zoomOut(); }}
-          >
-            -
-          </button>
-          <button 
-            className="rs-zoom-btn" 
-            onClick={(e) => { e.preventDefault(); e.stopPropagation(); if (onToggleSidebar) onToggleSidebar(); }}
-            title="Open Sidebar Menu"
-            aria-label="Open Sidebar Menu"
-          >
-            &lt;
-          </button>
+          <a className="rs-google" target="_blank" rel="noopener noreferrer"
+            aria-label={'Directions to ' + route.dest.name + ' in Google Maps'}
+            href={`https://www.google.com/maps/dir/?api=1&destination=${route.dest.lat},${route.dest.lon}`}>
+            <Navigation size={19}/>
+          </a>
         </div>
       )}
-
-      {/* Recenter Button Overlay */}
-      {hasGps && (
-        <button 
-          className="rs-recenter-btn" 
-          title="Recenter"
-          onClick={(e) => {
-            e.preventDefault();
-            if (!internalMapRef.current) return;
-            const map = internalMapRef.current;
-            const container = map.getContainer();
-            const containerH = container.offsetHeight;
-
-            // Measure the top toolbar and bottom SOS bar heights
-            const toolbar = document.querySelector('.toolbar');
-            const sosBar = document.querySelector('.glass-sos-container') || document.querySelector('.dock-interactive-zone');
-            const topH = toolbar ? toolbar.offsetHeight + toolbar.getBoundingClientRect().top - container.getBoundingClientRect().top : 56;
-            const bottomH = sosBar ? containerH - (sosBar.getBoundingClientRect().top - container.getBoundingClientRect().top) : 80;
-
-            // Visible area between top bar and SOS bar
-            const visibleH = containerH - topH - bottomH;
-            // The visible midpoint (from top of container) = topH + visibleH/2
-            const visibleMid = topH + visibleH / 2;
-            // The geometric center is containerH/2
-            const geomCenter = containerH / 2;
-            // panBy positive Y = viewport shifts down = dot moves UP on screen
-            // We want the dot at visibleMid (above geomCenter), so offset is positive
-            const offsetY = geomCenter - visibleMid;
-
-            // Zoom in 25% more than base zoom
-            const targetZoom = Math.min(zoom + 2, 18);
-
-            // First center on the user location at the target zoom
-            map.setView([lat, lon], targetZoom, { animate: true, duration: 0.6 });
-            // Then shift by the offset so the dot is in the visible center
-            setTimeout(() => {
-              map.panBy([0, offsetY], { animate: true, duration: 0.3 });
-            }, 650);
-          }}
-        >
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" strokeWidth="1.8" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
-        </button>
-      )}
+      {draggable && <>
+        <div className="rs-left-tools">
+          <button aria-label={expanded ? translated('Reduce map') : translated('Expand map')} aria-pressed={expanded}
+            onClick={() => setExpanded(value => !value)}>
+            {expanded ? <Minimize2 size={20}/> : <Maximize2 size={20}/>}
+          </button>
+          {route && <button aria-label={translated("Clear route")} onClick={handleClearRoute}><X size={20}/></button>}
+        </div>
+        <div className="rs-right-tools">
+          <button aria-label={translated("Zoom in")} onClick={() => internalMapRef.current?.zoomIn()}><Plus size={20}/></button>
+          <button aria-label={translated("Zoom out")} onClick={() => internalMapRef.current?.zoomOut()}><Minus size={20}/></button>
+        </div>
+      </>}
+      {hasGps && <button className="rs-here" aria-label={translated("Recenter map")}
+        onClick={() => internalMapRef.current?.setView([lat, lon], Math.min(zoom + 2, 18))}>
+        <LocateFixed size={20}/>
+      </button>}
     </div>
   );
 });

@@ -1,4 +1,5 @@
 import i18n from 'i18next';
+import guide from './guide';
 import { initReactI18next } from 'react-i18next';
 
 // Indian (22 official languages + English)
@@ -134,6 +135,10 @@ i18n.use(initReactI18next).init({
   interpolation: { escapeValue: false },
   returnNull: false,
 });
+
+for (const [lang, copy] of Object.entries(guide)) {
+  i18n.addResourceBundle(lang, 'translation', { guide: copy });
+}
 
 // Keep document direction in sync (rtl/ltr) for Arabic, Urdu, etc.
 function applyDir(code) {

@@ -1,29 +1,68 @@
+import { L } from '../pilot';
+import { NativeSms } from '../utils/nativeSms';
 import React, { useEffect, useState } from 'react';
-import { Check, Ambulance, Navigation2 } from 'lucide-react';
+import { Ambulance, Battery, ClipboardList, Cross, Gauge, Navigation, MapPin, Phone, Plus, Shield, Truck, User, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { DEMO_MODE } from '../utils/demoMode';
+import { guardedTelDial } from '../utils/demoMode';
 import { getEmergencyNumbers } from '../utils/emergencyNumbers';
+import { orderHospitalsByCapability } from '../utils/hospitalCapability';
 
-/**
- * DispatchScreen — full-screen "Help is on the way" overlay.
- * Shown after SOS dispatched. Mirrors the FinalDispatch (Glass) design.
- */
-export default function DispatchScreen({ open, onClose, location, landmark, contacts = [], topContact, dispatchedAt, isCrash = false, triageReason = null, scenePhoto = null, countryCode }) {
-  const { t, i18n } = useTranslation();
-  const isEnglish = i18n.language.startsWith('en');
+
+function Detail({ icon: Icon, label, children, note }) {
+  return (
+    <div className="rr-detail">
+      <Icon size={20}/>
+      <div className="rr-desc">
+        <span className="rr-label">{label}</span>
+        <strong>{children}</strong>
+        {note && <span className="rr-sub">{note}</span>}
+      </div>
+    </div>
+  );
+}
+
+function CallLink({ number, label, icon: Icon, tone = 'plain' }) {
+  const { t } = useTranslation();
+  const phone = String(number || '').replace(/[\s()-]/g, '');
+  if (!/^\+?\d+$/.test(phone)) return null;
+  return (
+    <a className={'rr-call ' + tone} href={'tel:' + phone} aria-label={`Call ${label} ${number}`}
+      onClick={event => guardedTelDial(event, phone, label)}>
+      <span className="rr-icon"><Icon size={22}/></span>
+      <div className="rr-desc"><strong>{label}</strong><span className="rr-phone">{number}</span></div>
+      <span className="rr-action"><Phone size={16}/>{t('actions.call', 'Call')}</span>
+    </a>
+  );
+}
+
+export default function DispatchScreen({ open, onClose, location, landmark, contacts = [], request, dispatchedAt, isCrash = false, triageReason = null, scenePhoto = null, countryCode }) {
+  const { t } = useTranslation();
+  const [receipts,setReceipts]=useState([]);
+  useEffect(()=>{
+    setReceipts([]);
+    if(!open || !NativeSms || request?.channel!=='native_sms') return;
+    let live=true;
+    const timer=setInterval(async()=>{
+      if(request.receipt?.failed){setReceipts(request.contacts?.map(()=>'failed') || []);return}
+      if(!request.receipt?.id) return;
+      const r=await NativeSms.receipts().catch(()=>null);
+      if(live && r?.id===request.receipt.id) setReceipts(r.states || []);
+    },1500);
+    return ()=>{live=false;clearInterval(timer)};
+  },[open,request]);
   const [elapsed, setElapsed] = useState(0);
   const [batteryPct, setBatteryPct] = useState(null);
   const [batteryCharging, setBatteryCharging] = useState(false);
 
   const numbers = getEmergencyNumbers(countryCode || location?.country_code || 'IN') || { general: '112' };
-  const emergencyNum = numbers.general || numbers.police || '112';
 
   useEffect(() => {
     if (!open) return;
-    const start = Date.now();
+    setElapsed(0);
+    const start = dispatchedAt || Date.now();
     const tick = setInterval(() => setElapsed(Math.floor((Date.now() - start) / 1000)), 1000);
     return () => clearInterval(tick);
-  }, [open]);
+  }, [open, dispatchedAt]);
 
   // ── Battery level via navigator.getBattery() ────────────────────────────
   // Supported on Chrome/Edge/Opera (Android + desktop). Not on iOS Safari
@@ -54,7 +93,7 @@ export default function DispatchScreen({ open, onClose, location, landmark, cont
         battery.removeEventListener('chargingchange', updateLevel);
       }
     };
-  }, [open]);
+  }, [open, dispatchedAt]);
 
   if (!open) return null;
 
@@ -63,251 +102,108 @@ export default function DispatchScreen({ open, onClose, location, landmark, cont
   const sinceAlert = `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`;
   const stamp = new Date(dispatchedAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
 
-  const hospitalContact = contacts.find(c => (c.category || '').toLowerCase() === 'hospital') || topContact;
   const formatCoords = (loc) => {
-    if (!loc?.lat || !loc?.lon) return '— — —';
+    if (loc?.lat == null || loc?.lon == null) return '— — —';
     const ns = loc.lat >= 0 ? 'N' : 'S';
     const ew = loc.lon >= 0 ? 'E' : 'W';
     return `${Math.abs(loc.lat).toFixed(4)}°${ns}, ${Math.abs(loc.lon).toFixed(4)}°${ew}`;
   };
 
-  const BilingualInline = ({ tKey, engFallback }) => (
-    <>
-      {t(tKey, engFallback)}
-      {!isEnglish && <span style={{ opacity: 0.6, fontSize: '0.85em', marginLeft: '6px' }}>({engFallback})</span>}
-    </>
-  );
-
-  const BilingualBlock = ({ tKey, engFallback, className }) => (
-    <div className={className}>
-      <div>{t(tKey, engFallback)}</div>
-      {!isEnglish && (
-        <div style={{ fontSize: '0.7em', opacity: 0.7, marginTop: '2px', fontWeight: 'normal' }}>
-          {engFallback}
-        </div>
-      )}
-    </div>
-  );
+  const { priority, injured, blocked, channel, contacts: recipients = [] } = request || {};
+  const policeFirst = priority && !injured;
+  const title = priority ? (injured ? L('Ambulance first') : L('Police and towing first'))
+    : isCrash ? L('Crash alert') : L('Location SOS');
+  // Nearest, but one checked as able to treat comes before one that cannot.
+  const hospital = orderHospitalsByCapability(contacts.filter(c => c.category === 'hospital'))[0];
+  const distance = Number.isFinite(hospital?.distance) ? hospital.distance.toFixed(1) + ' km' : '';
+  const towing = policeFirst && contacts.find(c => c.category === 'towing' && c.phone);
+  const speed = request?.preStopSpeed;
+  const live = ['gps', 'gps_low'].includes(location?.source);
+  const locationStatus = live ? L('Live GPS') : location?.source === 'manual' ? L('Manual') : '';
+  const contactStatus = index => {
+    if (channel === 'wa') return index === 0 ? L('Check WhatsApp') : L('Saved');
+    if (channel === 'sms') return L('Check SMS app');
+    if (channel === 'native_sms') return L(receipts[index] || 'Delivery unconfirmed');
+    return L('Saved');
+  };
+  const ambulance = { number: numbers.ambulance, label: t('category.ambulance'), icon: Ambulance, tone: 'red' };
+  const police = { number: numbers.police, label: t('category.police'), icon: Shield, tone: 'blue' };
+  const general = { number: numbers.general, label: L('Emergency'), icon: Phone };
+  const choices = policeFirst ? [police, ambulance] : blocked ? [ambulance, police] : [ambulance];
+  const calls = choices.filter((item, index) => item.number && item.number !== general.number &&
+    choices.findIndex(other => other.number === item.number) === index);
+  const closeLabel = t('dispatch.close', 'Close');
 
   return (
-    <div className="dispatch-overlay">
-      {/* Sticky header */}
-      <div className="dx-header">
-        <div className="dx-brand">
-          <div className="dx-brand-cross">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2v20M2 12h20" stroke="currentColor" strokeWidth="3.5" strokeLinecap="round" />
-            </svg>
-          </div>
-          <div>
-            <div className="dx-brand-name">RoadSOS</div>
-            <div className="dx-brand-sub">Emergency Response</div>
-          </div>
-        </div>
-        <div className="dx-header-pills">
-          <span className="dx-pill dx-pill-live">
-            <span className="dx-pill-dot" />
-            LIVE
+    <div className="dispatch-overlay rr-screen" role="dialog" aria-modal="true" aria-label={title}>
+      <header className="rr-top">
+        <span className="rr-mark"><Plus size={20}/></span><strong>RoadSOS</strong>
+        <button className="rr-close" onClick={onClose}><X size={17}/>{t('dispatch.close', 'Close')}</button>
+      </header>
+      <main className="rr-main">
+        <div className="rr-hero">
+          <span className={'rr-symbol ' + (isCrash ? 'red' : 'blue')}>
+            {isCrash ? <Ambulance size={32}/> : <MapPin size={30}/>}
           </span>
-          {DEMO_MODE && <span className="dx-pill dx-pill-demo">DEMO</span>}
+          <div className="rr-desc">
+            <span className="rr-kicker">{priority ? L('Prioritised help') : isCrash ? L('Incident') : L('SOS request')} &middot; {stamp}</span>
+            <h2>{title}</h2>
+            {isCrash && hospital && <span className="rr-sub">{hospital.name}{distance && ' · ' + distance}</span>}
+          </div>
+          {isCrash && <div className="rr-time"><strong>{sinceAlert}</strong><span>{L('Elapsed')}</span></div>}
         </div>
-      </div>
-
-      <div className="dx-scroll">
-        {/* Status banner */}
-        <div className="dx-status">
-          <div className="dx-status-icon">
-            <Check size={18} color="#22C55E" strokeWidth={3} />
-          </div>
-          <div>
-            <div className="dx-status-kicker">
-              {isCrash ? (
-                <>{t('dispatch.status_dispatched', 'SOS DISPATCHED')} · {stamp}</>
-              ) : (
-                <>{t('dispatch.status_shared', 'LOCATION SHARED')} · {stamp}</>
-              )}
-            </div>
-            <BilingualBlock 
-              tKey="dispatch.circle_notified" 
-              engFallback="Your circle has been notified." 
-              className="dx-status-title" 
-            />
-          </div>
-        </div>
-
-        {/* Elapsed-time card (only for crashes) */}
-        {isCrash && (
-          <div className="dx-eta-card">
-            <div>
-              <div className="dx-eta-kicker">{t('dispatch.since_alert', 'TIME SINCE ALERT')}</div>
-              <div className="dx-eta-num">{sinceAlert}</div>
-              {hospitalContact?.name && (
-                <div className="dx-eta-source">
-                  {hospitalContact.name}
-                  {typeof hospitalContact.distance === 'number' && ` · ${hospitalContact.distance.toFixed(1)} km`}
-                </div>
-              )}
-            </div>
-            <div className="dx-eta-icon">
-              <div className="dx-eta-halo" />
-              <Ambulance size={26} color="currentColor" strokeWidth={2.2} />
-            </div>
-          </div>
+        {(calls.length > 0 || towing) && (
+          <section className="rr-quick" aria-label="Call for help">
+            {calls.map(call => <CallLink key={call.number} {...call}/>)}
+            {towing && <CallLink number={towing.phone} label={towing.name} icon={Truck}/>}
+          </section>
         )}
-
-        {/* What we sent */}
-        <div className="dx-section">
-          <div className="dx-section-kicker">
-            {t('dispatch.live_updating', 'LIVE · UPDATING')}
+        <section className="rr-box">
+          <h3>{L('Incident details')}</h3>
+          <Detail icon={MapPin} label={[t('dispatch.location', 'Location'), locationStatus].filter(Boolean).join(' · ')}
+            note={landmark || location?.landmark}>{formatCoords(location)}</Detail>
+          {isCrash && <Detail icon={Gauge} label={L('Speed before stop')}>
+            {Number.isFinite(speed) ? Math.round(speed) + ' km/h' : L('Not recorded')}
+          </Detail>}
+          {priority && <Detail icon={ClipboardList} label={t('dispatch.triage', 'Triage')} note={triageReason}>
+            {injured ? L('Injury reported') : L('No injuries reported')} &middot; {blocked ? L('Road blocked') : L('Road clear')}
+          </Detail>}
+          {batteryPct !== null && <Detail icon={Battery} label={t('dispatch.battery', 'Battery')}>
+            {batteryPct}%{batteryCharging && ' · Charging'}
+          </Detail>}
+          {scenePhoto && <details className="rr-photo">
+            <summary>{t('scene.photo_label', 'Scene photo')}</summary>
+            <img src={scenePhoto} alt="Scene photo"/>
+          </details>}
+        </section>
+        <section className="rr-box">
+          <h3>{t('dispatch.your_circle', 'Your circle')}</h3>
+          <div className="rr-circle">
+            {general.number && <CallLink {...general}/>}
+            {hospital && (hospital.phone ? (
+              <CallLink number={hospital.phone} label={hospital.name} icon={Cross}/>
+            ) : Number.isFinite(hospital.lat) && Number.isFinite(hospital.lon) ? (
+              <a className="rr-call plain" href={`https://www.google.com/maps/dir/?api=1&destination=${hospital.lat},${hospital.lon}`}
+                target="_blank" rel="noopener noreferrer">
+                <Cross size={20}/><span className="rr-desc"><strong>{hospital.name}</strong>{distance}</span>
+                <span className="rr-action"><Navigation size={16}/>{t('actions.directions', 'Directions')}</span>
+              </a>
+            ) : <Detail icon={Cross} label={t('category.hospital', 'Hospital')}>{hospital.name}</Detail>)}
           </div>
-          <BilingualBlock 
-            tKey="dispatch.what_we_sent" 
-            engFallback="What we sent" 
-            className="dx-section-title" 
-          />
-        </div>
-
-        <div className="dx-rows">
-          {/* Scene photo — shown when camera captured the accident scene */}
-          {scenePhoto && (
-            <div className="dx-row dx-row--photo">
-              <div style={{ width: '100%' }}>
-                <div className="dx-row-label">{t('scene.photo_label', 'ACCIDENT SCENE PHOTO')}</div>
-                <div style={{ marginTop: 8, borderRadius: 10, overflow: 'hidden', border: '1.5px solid #334155' }}>
-                  <img
-                    src={scenePhoto}
-                    alt={t('scene.photo_label', 'Accident scene photo')}
-                    style={{ width: '100%', display: 'block', maxHeight: 220, objectFit: 'cover' }}
-                  />
-                </div>
-                <div className="dx-row-sub" style={{ marginTop: 6 }}>
-                  {t('scene.photo_hint', 'Captured automatically at time of SOS')}
-                </div>
-              </div>
-              <span className="dx-row-tag">CAPTURED</span>
+          {recipients.map((contact, index) => (
+            <div className="rr-person" key={index}>
+              <User size={17}/><strong>{contact.name || contact.phone}</strong>
+              <span>{contactStatus(index)}</span>
             </div>
-          )}
-
-          <div className="dx-row">
-            <div>
-              <div className="dx-row-label">
-                <BilingualInline tKey="dispatch.location" engFallback="LOCATION" />
-              </div>
-              <div className="dx-row-value dx-row-value-mono dx-row-blue">{formatCoords(location)}</div>
-              {landmark && <div className="dx-row-sub">{landmark}</div>}
-            </div>
-            <span className="dx-row-tag dx-row-tag-live">
-              <span className="dx-pill-dot" />
-              LIVE
-            </span>
-          </div>
-
-          {isCrash && (
-            <>
-              <div className="dx-row">
-                <div>
-                  <div className="dx-row-label">
-                    <BilingualInline tKey="dispatch.speed" engFallback="SPEED AT IMPACT" />
-                  </div>
-                  <div className="dx-row-value dx-row-value-mono dx-row-blue">— km/h</div>
-                </div>
-                <span className="dx-row-tag">{t('dispatch.captured', 'CAPTURED')}</span>
-              </div>
-
-              <div className="dx-row">
-                <div>
-                  <div className="dx-row-label">
-                    <BilingualInline tKey="dispatch.triage" engFallback="TRIAGE" />
-                  </div>
-                  <div className="dx-row-value dx-row-red">
-                    {triageReason || 'Crash detected · Auto-dispatched'}
-                  </div>
-                </div>
-                <span className="dx-row-tag">{t('dispatch.captured', 'CAPTURED')}</span>
-              </div>
-            </>
-          )}
-
-          {/* Battery row — only rendered when the device exposes the
-              Battery Status API (Chrome/Edge/Android). Hidden on iOS Safari. */}
-          {batteryPct !== null && (
-            <div className="dx-row">
-              <div>
-                <div className="dx-row-label">
-                  <BilingualInline tKey="dispatch.battery" engFallback="BATTERY" />
-                </div>
-                <div className="dx-row-value dx-row-value-mono dx-row-blue">
-                  {batteryPct}%{batteryCharging && ' ⚡'}
-                </div>
-              </div>
-              <span className="dx-row-tag">{t('dispatch.captured', 'CAPTURED')}</span>
-            </div>
-          )}
-        </div>
-
-        {/* Your circle */}
-        <div className="dx-section">
-          <div className="dx-section-kicker">
-            {t('dispatch.who_alerted', 'WHO HAS BEEN ALERTED')}
-          </div>
-          <BilingualBlock 
-            tKey="dispatch.your_circle" 
-            engFallback="Your circle" 
-            className="dx-section-title" 
-          />
-        </div>
-
-        <div className="dx-rows">
-          <div className="dx-circle-row">
-            <div className="dx-circle-avatar">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2">
-                <circle cx="12" cy="8" r="4" />
-                <path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2" />
-              </svg>
-            </div>
-            <div className="dx-circle-body">
-              <div className="dx-circle-name">{emergencyNum} Unified</div>
-              <div className="dx-circle-role">{t('dispatch.role_emergency', 'Emergency')}</div>
-            </div>
-            <div className="dx-circle-status">
-              <div className="dx-circle-status-line dx-circle-received">
-                <Check size={11} strokeWidth={3} />
-                {t('dispatch.status_received', 'RECEIVED')}
-              </div>
-              <div className="dx-circle-time">{t('dispatch.time_instant', 'instant')}</div>
-            </div>
-          </div>
-
-          {hospitalContact && (
-            <div className="dx-circle-row">
-              <div className="dx-circle-avatar">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#94A3B8" strokeWidth="2">
-                  <circle cx="12" cy="8" r="4" />
-                  <path d="M4 21v-2a4 4 0 0 1 4-4h8a4 4 0 0 1 4 4v2" />
-                </svg>
-              </div>
-              <div className="dx-circle-body">
-                <div className="dx-circle-name">{hospitalContact.name}</div>
-                <div className="dx-circle-role">{t('dispatch.role_hospital', 'Hospital')}</div>
-              </div>
-              <div className="dx-circle-status">
-                <div className="dx-circle-status-line dx-circle-dispatched">
-                  <Check size={11} strokeWidth={3} />
-                  {isCrash ? t('dispatch.status_dispatched', 'DISPATCHED') : t('dispatch.status_alerted', 'ALERTED')}
-                </div>
-                <div className="dx-circle-time">{t('dispatch.time_just_now', 'just now')}</div>
-              </div>
-            </div>
-          )}
-        </div>
-
-        {/* Close button */}
-        <div style={{ padding: '20px 16px 32px' }}>
-          <button className="dx-close-btn" onClick={onClose}>
-            {t('dispatch.close', 'Close')}
-          </button>
-        </div>
-      </div>
+          ))}
+          <p className="rr-note">
+            {isCrash && !channel ? (recipients.length ? L('Contact your circle directly.') : L('No saved contacts. Call for help above.'))
+              : channel === 'native_sms' ? L('Delivery does not confirm help.')
+              : L('Check your messaging app and tap Send if needed.')}
+          </p>
+        </section>
+        <button className="rr-finish" onClick={onClose}>{closeLabel}</button>
+      </main>
     </div>
   );
 }
