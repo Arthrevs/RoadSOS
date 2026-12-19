@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client';
 import App from './App';
 import ErrorBoundary from './components/ErrorBoundary';
 import './i18n';
+import { installAndroidBack } from './utils/androidBack';
 import './style.css';
 import './final-design.css';
 import './functional-theme.css';
@@ -48,6 +49,8 @@ function Root() {
     <App />
   );
 }
+
+installAndroidBack();
 
 ReactDOM.createRoot(document.getElementById('app')!).render(
   <React.StrictMode>

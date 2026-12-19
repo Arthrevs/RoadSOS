@@ -31,6 +31,7 @@ from fastapi import APIRouter, Depends, Query, Request
 
 from services import googleplaces_new_service as _google_new
 from services import googleplaces_service as _google_legacy
+from services.care_filter import filter_hospitals
 from services.geocoder import reverse_geocode
 from services.health_service import record_search
 from services.nominatim_places import fetch_nominatim
@@ -289,7 +290,11 @@ async def search_facilities(
     # OSM leads because its distances are computed from real coordinates;
     # deduplicate() still lets a Google number beat an OSM or Ola number for
     # the same facility.
-    merged = deduplicate((osm_contacts or []) + (google_contacts or []) + (ola_contacts or []))
+    # Filtered before deduplication, so that a junk listing sharing a phone
+    # number cannot absorb a real hospital.
+    merged = deduplicate(
+        filter_hospitals((osm_contacts or []) + (google_contacts or []) + (ola_contacts or []))
+    )
     with contextlib.suppress(Exception):  # malformed contact shouldn't break the response
         merged.sort(key=lambda x: x.get("distance", float("inf")))
 
