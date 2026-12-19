@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Ambulance, Battery, ClipboardList, Cross, Gauge, Navigation, MapPin, Phone, Plus, Shield, Truck, User, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { buildSosLinks } from '../utils/sosDispatch';
+import { isApproximate } from '../utils/approximate';
 import { guardedTelDial } from '../utils/demoMode';
 import { getEmergencyNumbers } from '../utils/emergencyNumbers';
 import { orderHospitalsByCapability } from '../utils/hospitalCapability';
@@ -120,7 +121,7 @@ export default function DispatchScreen({ open, onClose, location, landmark, cont
   const towing = policeFirst && contacts.find(c => c.category === 'towing' && c.phone);
   const speed = request?.preStopSpeed;
   const live = ['gps', 'gps_low'].includes(location?.source);
-  const locationStatus = live ? L('Live GPS') : location?.source === 'manual' ? L('Manual') : '';
+  const locationStatus = live ? L('Live GPS') : location?.source === 'manual' ? L('Manual') : isApproximate(location) ? L('Approximate') : '';
   const contactStatus = index => {
     if (channel === 'wa') return index === 0 ? L('Check WhatsApp') : L('Saved');
     if (channel === 'sms') return L('Check SMS app');

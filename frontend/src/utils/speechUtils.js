@@ -35,6 +35,8 @@ const LANG_TO_BCP47 = {
   tr:  'tr-TR',
 };
 
+import { isApproximate } from './approximate';
+
 /**
  * Convert our i18n code to a BCP-47 tag suitable for SpeechSynthesisUtterance.
  * Falls back to 'en-IN' so TTS never silently breaks.
@@ -55,7 +57,7 @@ export function isSpeechSupported() {
  * @param {{ landmark, lat, lon, plusCode, injured, blocking }} ctx
  * @param {function} [t] — optional i18n translate function; falls back to English
  */
-export function buildDispatchText({ landmark, lat, lon, plusCode, injured, blocking }, t) {
+export function buildDispatchText({ landmark, lat, lon, plusCode, injured, blocking, source }, t) {
   const _ = t || ((key, fallback) => fallback);
 
   const place = landmark
@@ -63,6 +65,7 @@ export function buildDispatchText({ landmark, lat, lon, plusCode, injured, block
     : `GPS ${lat?.toFixed(4)}, ${lon?.toFixed(4)}`;
 
   const parts = [_('dispatch.accident', `Road accident at ${place}.`).replace('{{place}}', place)];
+  if (isApproximate({ source })) parts.push('This location is approximate. Please confirm it.');
 
   // Fall back to plain English strings when keys aren't found (offline / test env)
   if (injured && blocking) {

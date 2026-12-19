@@ -10,6 +10,7 @@ import { buildSosLinks, chooseSosChannel, sosNumbers } from '../utils/sosDispatc
 import { NativeSms, nativeSmsGranted } from '../utils/nativeSms';
 import { DEMO_MODE } from '../utils/demoMode';
 import { triggerSOSAlert } from '../utils/sosAlert';
+import { isApproximate } from '../utils/approximate';
 import '../dispatcher-card.css';
 
 const CHOOSE_SECONDS = 10;
@@ -61,7 +62,8 @@ export default function CrashAlert({ open, preStopSpeed, onConfirm, onCancel, nu
     plusCode,
     injured : true,
     blocking: true,
-  }, t), [landmark, location?.lat, location?.lon, plusCode, t]);
+    source  : location?.source,
+  }, t), [landmark, location?.lat, location?.lon, location?.source, plusCode, t]);
 
   const doCopy = () => {
     if (location?.lat) {
@@ -518,6 +520,7 @@ export default function CrashAlert({ open, preStopSpeed, onConfirm, onCancel, nu
               <div className="loc-place">{landmark || t('dispatcher.loc_approx')}</div>
               <div className="loc-coords">
                 {location?.lat ? `${location.lat.toFixed(5)}, ${location.lon.toFixed(5)}` : t('dispatcher.acquiring_gps')}
+                {isApproximate(location) && ` · ${L('Approximate')}`}
               </div>
             </div>
             <button className="copy-btn" onClick={doCopy} title="Copy GPS">

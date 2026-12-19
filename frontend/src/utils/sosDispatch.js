@@ -63,7 +63,7 @@ export function buildSosLinks(location, landmark, contacts = getEmergencyContact
   const plusCode = encodePlusCode(location.lat, location.lon);
   const tNative = i18n.t.bind(i18n);
   const lang = i18n.language || 'en';
-  const body = buildSosSmsBody({ lat: location.lat, lon: location.lon, plusCode, landmark }, tNative, lang);
+  const body = buildSosSmsBody({ lat: location.lat, lon: location.lon, plusCode, landmark, source: location.source }, tNative, lang);
 
   const perContact = contacts.map(c => {
     const num = cleanPhone(c.phone).replace(/^\+/, '');

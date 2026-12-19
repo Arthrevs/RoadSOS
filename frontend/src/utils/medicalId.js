@@ -15,6 +15,7 @@
  * - Survives uninstall? No — that's a trade-off we accept for privacy.
  */
 
+import { isApproximate } from './approximate';
 const STORAGE_KEY = 'roadsos_medical_id_v1';
 
 /** Schema: every field is optional so partial completion is fine. */
@@ -125,7 +126,7 @@ export function getIsMedicalIdComplete(data = null) {
  * @param {string} [plusCode]
  * @param {string} [landmark]
  */
-function buildSmsBlock(m, tFn, lat, lon, plusCode, landmark) {
+function buildSmsBlock(m, tFn, lat, lon, plusCode, landmark, source) {
   const lines = [];
   lines.push(tFn('sos.sms_emergency', '🚨 EMERGENCY — I need help.'));
   if (m.name)       lines.push(`${tFn('sos.sms_name', 'Name')}: ${m.name}${m.age ? `, age ${m.age}` : ''}`);
@@ -133,6 +134,9 @@ function buildSmsBlock(m, tFn, lat, lon, plusCode, landmark) {
   if (m.allergies)  lines.push(`${tFn('sos.sms_allergies', 'Allergies')}: ${m.allergies}`);
   if (m.conditions) lines.push(`${tFn('sos.sms_conditions', 'Conditions')}: ${m.conditions}`);
   lines.push('');
+  if (isApproximate({ source })) {
+    lines.push('⚠ APPROXIMATE LOCATION (no live GPS). It may be far off. Call me to confirm.');
+  }
   if (plusCode) lines.push(`${tFn('sos.sms_plus_code', 'Plus Code')}: ${plusCode}`);
   if (landmark) lines.push(`${tFn('sos.sms_near', 'Near')}: ${landmark}`);
   lines.push(`${tFn('sos.sms_coords', 'Coords')}: ${lat.toFixed(5)}, ${lon.toFixed(5)}`);
@@ -156,7 +160,7 @@ function buildSmsBlock(m, tFn, lat, lon, plusCode, landmark) {
  * @param {function} [tNative] — i18n translate function for the user's language
  * @param {string}   [lang]    — BCP-47 language code (e.g. 'hi', 'ta', 'en')
  */
-export function buildSosSmsBody({ lat, lon, plusCode, landmark }, tNative, lang) {
+export function buildSosSmsBody({ lat, lon, plusCode, landmark, source }, tNative, lang) {
   const m = getMedicalId();
 
   // English-only fallback t() — returns the second argument as plain string
@@ -166,11 +170,11 @@ export function buildSosSmsBody({ lat, lon, plusCode, landmark }, tNative, lang)
 
   // If already English, or no native t() provided, emit single block
   if (currentLang === 'en' || !tNative) {
-    return buildSmsBlock(m, tEn, lat, lon, plusCode, landmark);
+    return buildSmsBlock(m, tEn, lat, lon, plusCode, landmark, source);
   }
 
-  const nativeBlock = buildSmsBlock(m, tNative, lat, lon, plusCode, landmark);
-  const enBlock     = buildSmsBlock(m, tEn, lat, lon, plusCode, landmark);
+  const nativeBlock = buildSmsBlock(m, tNative, lat, lon, plusCode, landmark, source);
+  const enBlock     = buildSmsBlock(m, tEn, lat, lon, plusCode, landmark, source);
 
   // Combine: native first (bystander/family), then English (paramedics/dispatch)
   return `${nativeBlock}\n\n——————————\n\n${enBlock}`;

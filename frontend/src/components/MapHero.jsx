@@ -1,5 +1,6 @@
 import { L } from '../pilot';
 import React, { useEffect, useState, useCallback, useRef } from 'react';
+import { isApproximate } from '../utils/approximate';
 import { ArrowUpRight, Menu, IdCard, Phone, Navigation, AlertTriangle, RotateCw, MapPin, Languages, Map, LocateFixed, Activity,
   Moon, Sun, X, ChevronRight, DownloadCloud } from 'lucide-react';
 import { guardedTelDial } from '../utils/demoMode';
@@ -289,7 +290,19 @@ export default function MapHero({
   const selected = route?.dest;
   const nearby = dockContacts.filter(c => (c.id || `${c.lat},${c.lon}`) !== selected?.id);
   const live = !searchLoading && contacts?.length && !usingFallbackData;
+  // Nothing found after the first-fix wait means GPS is not coming by itself.
+  const hasFix = location?.lat != null;
+  const [waited, setWaited] = useState(false);
+  useEffect(() => {
+    if (hasFix) return undefined;
+    const timer = setTimeout(() => setWaited(true), 12_000);
+    return () => clearTimeout(timer);
+  }, [hasFix]);
+  const gpsNotice = isApproximate(location)
+    ? L('No live GPS. Turn on Location: this position may be far off.')
+    : !hasFix && waited ? L('No GPS position. Turn on Location.') : '';
   const status = location?.source === 'manual' ? t('status.manual')
+    : isApproximate(location) ? L(location.source === 'ip' ? 'Approximate' : 'Last known')
     : !isOnline || gpsLost ? t('status.offline')
     : live ? t('status.online')
     : searchLoading || ['warming', 'cold', 'unknown'].includes(backendStatus) ? t('status.connecting')
@@ -323,6 +336,7 @@ export default function MapHero({
               <span>{formatCoords(location)}{gpsLost && ' · ' + t('location.cached')}</span>
               <span className="rs-health">{status}</span>
             </div>
+            {gpsNotice && <div className="rs-gps-notice" role="alert">{gpsNotice}</div>}
           </div>
           <button onClick={handleRefreshLocation} disabled={refreshing} aria-label={t('actions.refresh_location','Refresh location')}>
             <RotateCw size={18} className={refreshing ? 'mh-action-spin' : ''}/>

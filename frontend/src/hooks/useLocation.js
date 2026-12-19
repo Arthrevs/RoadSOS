@@ -207,6 +207,32 @@ export async function requestMotionPermission() {
   return 'granted'; // Android / desktop never need explicit permission
 }
 
+// The last real GPS position, for when there is neither GPS nor network.
+const LAST_GPS_KEY = 'roadsos:last-gps';
+const LAST_GPS_MAX_AGE_MS = 24 * 3600_000;
+const LAST_GPS_RECENT_MS = 10 * 60_000;
+
+function rememberGps(lat, lon) {
+  try { localStorage.setItem(LAST_GPS_KEY, JSON.stringify({ lat, lon, at: Date.now() })); } catch { /* full */ }
+}
+
+function lastGpsWithin(maxAgeMs) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAST_GPS_KEY));
+    if (saved && Date.now() - saved.at <= maxAgeMs) return { lat: saved.lat, lon: saved.lon, source: 'last' };
+  } catch { /* unreadable */ }
+  return null;
+}
+
+/** Best position without live GPS: a very recent fix, the network, then an older fix. */
+async function fallbackPosition(lastGps) {
+  const recent = lastGpsWithin(LAST_GPS_RECENT_MS);
+  if (recent) return recent;
+  const net = await ipFallback(lastGps);
+  if (net && !net.error) return { ...net, source: 'ip' };
+  return lastGpsWithin(LAST_GPS_MAX_AGE_MS) ?? net;
+}
+
 export function useLocation({ onCrashDetected } = {}) {
   // Try to restore manual override from localStorage
   const getInitialLocation = () => {
@@ -430,15 +456,10 @@ export function useLocation({ onCrashDetected } = {}) {
     const firstFixTimer = setTimeout(async () => {
       if (cancelled || gotFirstFixRef.current) return;
       // Pass last GPS fix (if any) so ipFallback can validate drift
-      const fb = await ipFallback(locationRef.current);
+      const fb = await fallbackPosition(locationRef.current);
       if (cancelled || gotFirstFixRef.current) return;   // GPS may have raced in
       if (fb && !fb.error) {
-        setLocation({
-          lat: fb.lat, lon: fb.lon,
-          country_code: fb.country_code,
-          accuracy: null,
-          source: 'ip',
-        });
+        setLocation({ ...fb, accuracy: null });
       } else if (fb && fb.error) {
         setError(fb.error);
       } else {
@@ -449,14 +470,10 @@ export function useLocation({ onCrashDetected } = {}) {
 
     if (!navigator.geolocation) {
       clearTimeout(firstFixTimer);
-      ipFallback(null).then(fb => {
+      fallbackPosition(null).then(fb => {
         if (cancelled) return;
         if (fb && !fb.error) {
-          setLocation({
-            lat: fb.lat, lon: fb.lon,
-            country_code: fb.country_code,
-            source: 'ip',
-          });
+          setLocation(fb);
         } else if (fb && fb.error) {
           setError(fb.error);
         } else {
@@ -475,6 +492,7 @@ export function useLocation({ onCrashDetected } = {}) {
       (pos) => {
         if (cancelled || gotFirstFixRef.current) return;  // watch already won
         const { latitude, longitude, accuracy } = pos.coords;
+        rememberGps(latitude, longitude);
         setLocation({
           lat: latitude,
           lon: longitude,
@@ -516,6 +534,7 @@ export function useLocation({ onCrashDetected } = {}) {
         gotFirstFixRef.current  = true;
         clearTimeout(firstFixTimer);
         lastReportedRef.current = { lat: latitude, lon: longitude };
+        rememberGps(latitude, longitude);
         
         // Prevent live GPS updates from snapping the user back if they pinned manually
         if (locationRef.current?.source === 'manual') return;
@@ -547,14 +566,10 @@ export function useLocation({ onCrashDetected } = {}) {
         //   3 TIMEOUT             → transient: same
         if (err.code === 1) {
           clearTimeout(firstFixTimer);
-          const fb = await ipFallback();
+          const fb = await fallbackPosition();
           if (cancelled) return;
           if (fb && !fb.error) {
-            setLocation({
-              lat: fb.lat, lon: fb.lon,
-              country_code: fb.country_code,
-              source: 'ip',
-            });
+            setLocation(fb);
             setError('Please allow location access for better accuracy.');
           } else if (fb && fb.error) {
             setError(fb.error);

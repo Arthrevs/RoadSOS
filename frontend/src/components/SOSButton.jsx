@@ -5,6 +5,7 @@ import { getEmergencyContacts, buildSosSmsBody } from '../utils/medicalId';
 import { encodePlusCode } from '../utils/plusCodes';
 import { isWaCountry } from '../utils/sosDispatch';
 import { triggerSOSAlert } from '../utils/sosAlert';
+import { isApproximate } from '../utils/approximate';
 import { createTrackingSession, updateTrackingSession } from '../utils/trackingSession';
 import i18n from '../i18n/index.js';
 
@@ -52,7 +53,7 @@ export default function SOSButton({ location, landmark, countryCode, onFirstTap,
     const tNative = i18n.t.bind(i18n);
     const lang    = i18n.language || 'en';
     const msgBody = buildSosSmsBody(
-      { lat: location.lat, lon: location.lon, plusCode, landmark },
+      { lat: location.lat, lon: location.lon, plusCode, landmark, source: location.source },
       tNative,
       lang,
     );
@@ -77,7 +78,7 @@ export default function SOSButton({ location, landmark, countryCode, onFirstTap,
         smsHref: smsUrl([c.phone], msgBody),
       })),
     };
-  }, [hasLocation, location?.lat, location?.lon, landmark, phonesKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [hasLocation, location?.lat, location?.lon, location?.source, landmark, phonesKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Whoever holds the tracking link sees where the phone is now, not only
   // where it was when SOS was tapped.
@@ -147,11 +148,14 @@ export default function SOSButton({ location, landmark, countryCode, onFirstTap,
 
     // ④ Create a live-tracking session in the background — non-blocking
     setTrackingUrl(null);
-    setTrackLoading(true);
-    createTrackingSession(location, landmark).then(url => {
-      setTrackingUrl(url);
-      setTrackLoading(false);
-    });
+    // A live-tracking page must not open on a guessed position.
+    if (!isApproximate(location)) {
+      setTrackLoading(true);
+      createTrackingSession(location, landmark).then(url => {
+        setTrackingUrl(url);
+        setTrackLoading(false);
+      });
+    }
 
     // ⑤ Notify the app that SOS was sent (opens DispatchScreen with scene photo)
     try {
