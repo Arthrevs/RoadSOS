@@ -8,6 +8,7 @@ and the configuration state of every optional integration.
 from __future__ import annotations
 
 import os
+import re
 import time
 from datetime import UTC, datetime
 
@@ -26,6 +27,29 @@ _REQUEST_COUNT = {"value": 0}
 # Contact-discovery counters — judges probing /health get hard proof
 # the app is actually finding emergency services, not just up.
 _SEARCH_STATS = {"searches": 0, "contacts_total": 0, "empty_searches": 0}
+
+
+# Why Google Places last failed, for diagnosing without access to server logs.
+# /health is public: only upper-case error codes are kept, never message text.
+_GOOGLE_ERROR: dict = {"value": None}
+_ERROR_CODE = re.compile(r"[A-Z_]{1,60}")
+
+
+def record_google_result(http: int | None, status: str | None = None, reason=None) -> None:
+    """Store the latest failure; a call with no arguments besides None clears it."""
+    if http is None and status is None:
+        _GOOGLE_ERROR["value"] = None
+        return
+
+    def code(value):
+        return value if isinstance(value, str) and _ERROR_CODE.fullmatch(value) else None
+
+    _GOOGLE_ERROR["value"] = {
+        "http": http,
+        "status": code(status),
+        "reason": code(reason),
+        "at": datetime.now(UTC).isoformat(),
+    }
 
 
 def google_places_configured() -> bool:
@@ -98,4 +122,6 @@ async def health():
             "geocode": geocode_cache.stats(),
         },
         "gemini_quota": gemini_quota.stats(),
+        "google_places_mode": os.getenv("GOOGLE_PLACES_API_MODE", "new").strip().lower(),
+        "google_places_last_error": _GOOGLE_ERROR["value"],
     }
