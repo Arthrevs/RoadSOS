@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
-import { Signal, Check, Copy, Link, Loader2 } from 'lucide-react';
+import { Send, ChevronRight, Info, Check, Copy, Link, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getEmergencyContacts, buildSosSmsBody } from '../utils/medicalId';
 import { encodePlusCode } from '../utils/plusCodes';
@@ -23,7 +23,7 @@ function smsUrl(phones, body) {
   return `sms:${nums}?body=${encodeURIComponent(body)}`;
 }
 
-export default function SOSButton({ location, landmark, countryCode, onFirstTap }) {
+export default function SOSButton({ location, landmark, countryCode, onFirstTap, openMedical }) {
   const { t } = useTranslation();
   const [copied,       setCopied]       = useState(false);
   const [sent,         setSent]         = useState(false);
@@ -133,7 +133,7 @@ export default function SOSButton({ location, landmark, countryCode, onFirstTap 
     // ⑤ Notify the app that SOS was sent (opens DispatchScreen with scene photo)
     try {
       window.dispatchEvent(new CustomEvent('roadsos:sos-sent', {
-        detail: { location, landmark, countryCode, contacts, scenePhoto },
+        detail: { location, landmark, countryCode, contacts, scenePhoto, channel: !preferWA && contacts.length > 1 ? 'sms' : 'wa' },
       }));
     } catch {}
   };
@@ -172,81 +172,32 @@ export default function SOSButton({ location, landmark, countryCode, onFirstTap 
 
   const channelLabel = preferWA ? 'WhatsApp' : 'SMS';
 
-  const btnLabel = sent
-    ? <><Check size={18} strokeWidth={2.5} /> {t('sos.sent')}</>
-    : !hasLocation
-      ? <><Signal size={16} strokeWidth={2.2} /> {t('sos.waiting')}</>
-      : hasContacts
-        ? <><Signal size={16} strokeWidth={2.2} /> {t('sos.to_contacts', { name: contactSummary })}</>
-        : <><Signal size={16} strokeWidth={2.2} /> {t('sos.send')}</>;
-
   return (
     <div className="glass-sos-container">
-      {/* No-contact nudge */}
       {!hasContacts && hasLocation && !dispatched && (
-        <div className="sos-nudge">
-          ⚠️ {t('sos.no_contact_warning')}
-        </div>
+        <button className="rs-contact-hint" onClick={openMedical}>
+          <Info size={15}/><span>{t('sos.no_contact_warning')}</span><ChevronRight size={16}/>
+        </button>
       )}
-
-      {/* SOS button row — new sos-bar design */}
-      <button 
-        className="sos-bar"
-        onClick={handleSOS}
-        id="sos-main-btn"
-        aria-label={hasContacts ? `Send SOS via ${channelLabel} to ${contactSummary}` : 'Send SOS'}
-        title={hasContacts ? `Sends via ${channelLabel} to ${contactSummary}` : 'Set emergency contacts'}
-        style={{ border: 'none', textAlign: 'left', outline: 'none' }}
-      >
-        <div className="signal">
-          <span></span><span></span><span></span><span></span>
-        </div>
-
-        <div className="vdiv"></div>
-
-        <span className="sos-label">SOS</span>
-        <span className="arrow-sep">→</span>
-        <span className="sos-dest">
-          {sent
-            ? t('sos.sent')
-            : !hasLocation
-              ? t('actions.waiting_gps', 'Waiting for GPS')
-              : hasContacts
-                ? contactSummary
-                : t('actions.send_location', 'Send Location')}
-        </span>
-
-        <div 
-          className="sos-copy-btn" 
-          id="copy-coords-btn"
-          onClick={(e) => {
-            e.stopPropagation();
-            e.preventDefault();
-            handleCopyCoords();
-          }}
-          aria-label={t('sos.copy_coords')}
-          title={t('sos.copy_coords')}
-        >
-          {copied ? (
-            <Check size={15} strokeWidth={2.5} color="#22C55E" />
-          ) : (
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <rect x="9" y="9" width="13" height="13" rx="2"/>
-              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
-            </svg>
-          )}
-        </div>
-      </button>
-
-      {/* Follow-up dispatch panel */}
+      <div className="rs-share">
+        <button className="rs-send" id="sos-main-btn" disabled={!hasLocation} onClick={handleSOS}
+          aria-label={hasContacts ? `Send SOS via ${channelLabel} to ${contactSummary}` : 'SOS - share location'}>
+          <Send size={19}/><strong>SOS</strong>
+          <span>{sent ? 'Check message' : !hasLocation ? t('sos.waiting') : contactSummary || t('actions.send_location', 'Send location')}</span>
+        </button>
+        <button className="rs-copy" id="copy-coords-btn" disabled={!hasLocation}
+          onClick={handleCopyCoords} aria-label={t('sos.copy_coords')}>
+          {copied ? <Check size={19}/> : <Copy size={19}/>}
+        </button>
+      </div>
       {dispatched && hasContacts && hasLocation && (
         <div className="sos-dispatch">
           <div className="sos-dispatch__header">
             {preferWA
-              ? `WhatsApp sent to ${perContact[0]?.name}. Also notify:`
+              ? `Check WhatsApp for ${perContact[0]?.name}. Also notify:`
               : contacts.length > 1
-                ? `SMS sent to all ${contacts.length} contacts. Also via WhatsApp:`
-                : `Sent to ${perContact[0]?.name}. Also:`
+                ? `Check SMS for ${contacts.length} contacts. Also via WhatsApp:`
+                : `Check SMS for ${perContact[0]?.name}. Also:`
             }
           </div>
 

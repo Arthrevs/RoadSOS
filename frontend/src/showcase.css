@@ -1,0 +1,424 @@
+#app .medical-id-fullscreen{background:#111111;overscroll-behavior:contain}
+#app .medical-id-fullscreen .app{font-family:system-ui,sans-serif;max-width:560px;padding-bottom:0}
+#app .medical-id-fullscreen .theme-dark{background:#111111!important}
+#app .medical-id-fullscreen .hero{padding:max(22px,env(safe-area-inset-top)) 16px 14px}
+#app .medical-id-fullscreen .hero-badge{display:none}
+#app .medical-id-fullscreen .hero-title{font-size:24px;line-height:1.35}
+#app .medical-id-fullscreen .hero-title br{display:none}
+#app .medical-id-fullscreen .hero-title em{margin-left:6px;color:#b2b2b2}
+#app .medical-id-fullscreen .theme-dark :is(.hero-desc,.privacy-text,.progress-label,.field-note,.donor-sub,.skip-btn){color:#cacaca!important;font-size:13px}
+#app .medical-id-fullscreen .theme-dark :is(.card,.contact-card,.donor-card){background:#212121!important}
+#app .medical-id-fullscreen .theme-dark :is(input::placeholder,.ph){color:#adadad!important}
+#app .medical-id-fullscreen .theme-dark input::placeholder{color:#adadad!important}
+#app .medical-id-fullscreen .sec-head{display:flex;justify-content:flex-start!important;padding:6px 16px 10px!important;gap:10px}
+#app .medical-id-fullscreen .sec-title{font-size:17px!important}
+#app .medical-id-fullscreen .field-note{padding:9px 12px;margin:0;font-style:normal}
+#app .medical-id-fullscreen :is(.field-label,.contact-label){letter-spacing:.4px;font-size:12px}
+#app .medical-id-fullscreen :is(.field-input,.contact-input,.field-select){min-width:0;width:100%;font-size:16px}
+#app .medical-id-fullscreen .bottom-bar{position:sticky;bottom:0;z-index:5;display:grid;grid-template-columns:2fr 1fr;gap:10px;background:inherit;padding:12px 16px max(12px,env(safe-area-inset-bottom));border-top:1px solid #7f7f7f55}
+#app .medical-id-fullscreen .bottom-bar button{min-height:48px;padding:10px;border-radius:12px}
+#app .medical-id-fullscreen .skip-btn{border:1px solid #8c8c8c66;font-size:15px}
+#app .medical-id-fullscreen input{scroll-margin-bottom:100px}
+#app .permission-disclaimer{position:static!important;margin:16px;max-width:none;box-shadow:none;animation:none;padding:12px;gap:10px;border-radius:14px;flex-wrap:wrap;z-index:auto}
+#app .pd-content{flex:1 1 150px}
+#app .pd-button{min-height:44px!important;min-width:44px!important}
+#app .offline-banner{margin:10px 16px 0!important;width:auto!important;background:#2c2c2c!important;color:#d9d9d9!important;font:13px/1.45 system-ui!important;padding:10px 12px!important;border-radius:12px!important;text-align:left!important;justify-content:flex-start}
+#app .mh-dock-header{padding:8px 12px!important}
+#app .mh-dock-seeall{font-size:14px!important}
+#app .filters{flex-wrap:wrap!important;overflow:visible!important;row-gap:6px}
+#app .chip{min-height:40px}
+@media(max-width:360px){#app .pd-icon{display:none!important}}
+
+/* RoadSOS / map and call directory */
+:root{color-scheme:dark;--rs-red:#d52c30;--rs-gutter:14px}
+html,body,#app{background:#080808;color:#fafafa}
+#app .app.has-map-hero{--ft-bg:#080808;--ft-panel:#161616;--ft-line:var(--rs-stroke);--ft-text:#fafafa;--ft-muted:#b9b9b9;--ft-red:var(--rs-red);--ft-radius:9px;--gap:var(--rs-gutter);font-family:system-ui,Roboto,sans-serif!important;letter-spacing:0;padding-bottom:max(30px,env(safe-area-inset-bottom))!important}
+#app :is(button,a,input,select,textarea){font-family:inherit;touch-action:manipulation}
+#app :is(button,a,select,input[type=checkbox],input[type=radio]):focus-visible{outline:2px solid currentColor!important;outline-offset:-3px}
+/* A text field's container carries focus so the outline never covers typed text. */
+#app :is(input:not([type=checkbox],[type=radio]),textarea):focus{outline:none!important}
+#app :is(.route-input-wrap,.medical-id-fullscreen .field,.medical-id-fullscreen .contact-card):focus-within,
+#app :is(.mlm-search-input,.meta input,textarea):focus{box-shadow:0 0 0 2px var(--rs-ink)!important}
+#app .rs-sidebar-container a.demo-btn{display:flex;align-items:center;justify-content:center;gap:8px;text-decoration:none;border:1px solid var(--rs-stroke);font-size:14px;font-weight:600}
+#app button:active:not(:disabled),#app a:active{opacity:.74}
+#app .app .map-hero{display:flex;flex-direction:column;min-height:0!important;overflow:visible!important;margin:0 auto!important;height:auto!important;isolation:auto}
+#app .map-hero .map-hero-header{background:var(--ft-bg);padding:env(safe-area-inset-top) var(--gap) 7px!important;gap:1px!important;pointer-events:auto;z-index:2;position:relative!important}
+#app .map-hero .rs-nav.toolbar{display:flex!important;width:100%;flex-wrap:wrap;align-items:center;gap:4px!important;min-height:49px;overflow:visible}
+#app .rs-nav button,#app .rs-loc button{appearance:none;min-height:48px;min-width:48px;border:0;display:flex;align-items:center;justify-content:center;gap:6px;color:#fafafa;background:none;font-weight:550;font-size:13px;line-height:1.2;padding:0 6px}
+#app .rs-nav button:first-child{margin-inline-start:-13px}
+#app .rs-nav .rs-log{margin-inline-end:-6px}
+#app .rs-word{font-size:20px;line-height:1;font-weight:760;letter-spacing:-.85px;margin-inline-end:auto}
+#app .rs-loc{display:flex;align-items:center;gap:6px;min-height:48px;border-top:1px solid var(--rs-stroke);padding-top:4px}
+#app .rs-locality{flex:1;min-width:0}
+#app .rs-locality-name{font-size:15px;font-weight:610;color:#fcfcfc;line-height:1.3;overflow-wrap:anywhere;letter-spacing:-.15px}
+#app .rs-location-detail{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;color:#bcbcbc;line-height:1.3;letter-spacing:.04px;margin-top:3px;font-variant-numeric:tabular-nums}
+#app .rs-health:not(:empty){border-inline-start:1px solid var(--rs-stroke);padding-inline-start:10px}
+#app .rs-loc button{color:#ddd;margin-inline-end:-11px}
+#app .app .map-hero .rs-real-map{height:clamp(235px,45svh,610px)!important;position:relative!important;inset:auto!important;isolation:isolate;z-index:0;background:#272727;overflow:hidden}
+#app .app .map-hero .rs-real-map.rs-big{height:max(52svh,calc(100svh - 225px - env(safe-area-inset-top)))!important}
+#app .rs-real-map .leaflet-container{background:#262626!important}
+#app .leaflet-tile-pane{filter:grayscale(1) contrast(1.18)}
+#app .rs-real-map .leaflet-control-attribution{font:9px/1.4 system-ui!important;background:#111d!important;color:#c1c1c1!important;max-width:100%;white-space:normal;padding:1px 5px!important}
+#app .leaflet-control-attribution a{color:#ddd!important}
+#app .rs-real-map :is(.rs-left-tools,.rs-right-tools,.rs-here,.rs-stat){position:absolute;z-index:1100}
+#app .rs-left-tools,#app .rs-right-tools,#app .rs-here{background:#0c0c0ceF;border:1px solid var(--rs-stroke);border-radius:10px;display:flex;flex-direction:column;align-items:center;box-shadow:0 1px 4px #0003;color:white}
+#app .rs-left-tools{top:10px;left:10px}
+#app .rs-right-tools{top:10px;right:10px}
+#app .rs-here{right:10px;bottom:25px}
+#app :is(.rs-left-tools,.rs-right-tools) button,#app .rs-here{display:grid;place-items:center;border:0;min-width:48px;min-height:48px;padding:0;color:#fff}
+#app :is(.rs-left-tools,.rs-right-tools) button{background:transparent}
+#app :is(.rs-left-tools,.rs-right-tools) button+button{border-top:1px solid var(--rs-stroke)}
+#app .rs-real-map .rs-stat{top:13px;left:50%;transform:translateX(-50%);max-width:calc(100% - 132px);color:#111;background:white;font-size:13px;font-weight:690;line-height:17px;font-variant-numeric:tabular-nums;box-shadow:0 1px 4px #0005;border-radius:7px;text-align:center;padding:5px 10px;pointer-events:none;overflow-wrap:anywhere}
+#app .rs-user-dot2{background:white!important;border:3px solid #111!important;box-shadow:0 0 0 2px white,0 0 0 9px #ffffff35!important;animation:none!important}
+#app .rs-user-dot2.is-lost{background:#777!important;border-style:dashed!important}
+#app .rs-pin{background:#111!important;color:white!important;border:2px solid white!important}
+#app .rs-pin--medical,#app .rs-dest-pin{background:var(--rs-red)!important;color:white!important}
+#app .rs-pin svg{stroke:currentColor!important}
+#app .app .map-hero-dock{padding:0 var(--gap)!important;position:relative!important;z-index:1}
+#app .dock-interactive-zone{padding:0!important;gap:0!important}
+#app .app .glass-sos-container{padding:0!important;display:flex!important;flex-direction:column;margin:0!important;border:0!important;box-shadow:none!important;background:none!important;gap:0!important}
+#app .rs-contact-hint{width:100%;color:#e6e6e6;display:flex;gap:8px;align-items:center;min-height:44px;background:none;border:0;padding:6px 0;font-size:13px;line-height:1.3;text-align:start}
+#app .rs-contact-hint svg{flex:none}
+#app .rs-contact-hint svg:last-child{margin-inline-start:auto}
+#app .rs-share{display:grid;grid-template-columns:minmax(0,1fr) 52px;gap:9px}
+#app .rs-share:first-child{margin-top:12px}
+#app .rs-share button{min-height:52px;border-radius:10px;display:flex;align-items:center;justify-content:center;gap:10px;border:0;background:var(--rs-red);color:white;font-size:15px;font-weight:580;padding:8px 12px}
+#app .rs-share svg{flex:none}
+#app .rs-send strong{font-size:18px;font-weight:760}
+#app .rs-send span{border-inline-start:1px solid #fff;padding-inline-start:12px;line-height:1.25;overflow-wrap:anywhere}
+#app .rs-share .rs-copy{background:#1b1b1b;border:1px solid var(--rs-stroke)}
+#app .rs-share button:disabled{opacity:.65;background:#333}
+#app .app .dock-interactive-zone .national-grid{padding:0!important;margin:11px 0 2px!important;display:flex!important;align-items:stretch;gap:0!important;width:100%;border-radius:9px;background:#181818;overflow:hidden}
+#app .app .national-grid .nat-card{flex-direction:row!important;position:relative!important;flex:1 1 0;min-width:0;min-height:59px!important;display:flex!important;justify-content:center!important;align-items:center!important;padding:6px 2px!important;border:0!important;background:none!important;border-radius:0!important;text-align:center!important;color:#fff!important;gap:0!important}
+#app .app .national-grid .nat-card+.nat-card:before{content:"";display:block!important;position:absolute;inset:11px auto 11px 0;width:1px;height:auto;background:var(--rs-stroke)!important;transform:none}
+#app .app .nat-card .nat-icon{display:none!important}
+#app .app .nat-card .nat-body{min-width:0;flex:1;display:flex!important;align-items:center!important;justify-content:center!important;gap:3px!important;text-align:center!important;flex-direction:column!important}
+#app .app .national-grid .nat-card .nat-label{display:block!important;color:#c6c6c6!important;font-size:12px!important;text-transform:none!important;line-height:1.2!important;letter-spacing:0!important;font-weight:500!important;margin:0!important;white-space:normal!important;overflow-wrap:anywhere}
+#app .app .national-grid .nat-card .nat-label:after,#app .app .national-grid .nat-card .nat-label:before{content:none!important}
+#app .app .national-grid .nat-card .nat-num{font-size:24px!important;letter-spacing:0!important;line-height:1.07!important;font-variant-numeric:tabular-nums;font-weight:680!important;color:white!important;margin:0!important;overflow-wrap:anywhere}
+#app .app .mh-dock-card{border:0!important;border-radius:0!important;background:transparent!important;margin:0!important}
+#app .app .mh-dock-header{padding:0!important;min-height:44px!important;border-bottom:1px solid var(--ft-line);align-items:center}
+#app .app .mh-dock-kicker,#app .app>.sec-head .sec-title{color:#f4f4f4!important;font-size:15px!important;letter-spacing:-.12px!important;font-weight:650!important;text-transform:none!important}
+#app .app .mh-dock-seeall{font-size:13px!important;display:flex;align-items:center;justify-content:center;min-height:44px;color:#ccc!important;gap:3px}
+#app .app .mh-dock-scroll{max-height:116px;overflow-y:auto;overscroll-behavior:auto;scrollbar-width:thin;scrollbar-color:#636363 transparent}
+#app .rs-contact{display:flex;min-height:58px;align-items:center;gap:10px;border-bottom:1px solid var(--rs-stroke);padding:5px 0}
+#app .rs-contact-main{min-width:0;flex:1}
+#app .rs-name{font-weight:600;font-size:14px;letter-spacing:-.08px;line-height:1.32;overflow-wrap:anywhere}
+#app .rs-contact-meta{display:flex;flex-wrap:wrap;align-items:center;color:#aaa;gap:3px 8px;font-size:12px;line-height:1.45;margin-top:2px}
+#app .rs-contact-meta button{padding:0;border:0;color:#dadada;background:none;font-size:12px;font-variant-numeric:tabular-nums;line-height:1.45}
+#app .rs-km{color:#ccc;font-size:12px;font-weight:500;font-variant-numeric:tabular-nums}
+#app .rs-call{display:flex;justify-content:center;align-items:center;gap:6px;color:white!important;font-size:13px;font-weight:620;border:1px solid var(--rs-stroke);border-radius:10px;background:#181818;min-height:46px;min-width:48px;padding:0 12px;text-decoration:none}
+#app .rs-selected{border-inline-start:2px solid var(--rs-stroke);padding-inline-start:8px}
+#app .rs-selected .rs-contact{height:auto}
+#app .app .offline-banner{background:#181818!important;border:1px solid var(--rs-stroke)!important;border-radius:9px!important;color:#eee!important;margin:10px var(--gap)!important;font-size:13px!important;display:flex!important;gap:8px}
+#app .offline-banner svg{flex:none}
+#app .permission-disclaimer{border-color:var(--rs-stroke)!important;background:#151515!important;margin:12px var(--gap)!important}
+#app .pd-button{background:white!important;color:#111!important}
+#app .pd-icon{background:none!important;color:white!important}
+#app .app>#nearby-services{padding:18px var(--gap) 9px!important;scroll-margin-top:8px}
+#app .app #open-triage-btn{background:#191919!important;font-size:14px!important;min-height:48px!important;border-radius:8px!important;margin:0 var(--gap) 5px!important;width:calc(100% - var(--gap) * 2)!important}
+#app .app .filters{display:flex!important;flex-wrap:nowrap!important;gap:16px!important;margin:0!important;overflow-x:auto!important;padding:0 var(--gap)!important;border-bottom:1px solid var(--rs-stroke);touch-action:pan-y pan-x;mask-image:linear-gradient(to left,transparent,#000 12px)}
+#app .app .filters .chip{background:none!important;min-height:48px!important;color:#bbb!important;font-size:13px!important;font-weight:550!important;padding:0 2px!important;letter-spacing:0!important;border:0!important;border-bottom:2px solid transparent!important;border-radius:0!important}
+#app .app .filters .chip-on{color:#fff!important;border-bottom-color:var(--rs-stroke)!important}
+#app .app .svc-list{display:block!important;padding:0 var(--gap)!important}
+#app .rs-entry{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 0;border-bottom:1px solid var(--rs-stroke)}
+#app .rs-entry-body{flex:1;min-width:0}
+#app .rs-entry-name{font-size:15px;letter-spacing:-.15px;line-height:1.3;font-weight:650;color:white;overflow-wrap:anywhere}
+#app .rs-entry-meta{display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;font-size:12px;color:#bdbdbd;line-height:1.45;margin:4px 0 0}
+#app .rs-entry-meta strong{color:#f5f5f5;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+#app .rs-entry-meta span{border-inline-start:1px solid var(--rs-stroke);padding-inline-start:8px;line-height:1.1}
+#app .rs-entry-meta .rs-shut{font-weight:700;color:white}
+#app .rs-entry-tel,#app .rs-entry-dir{text-decoration:none!important;color:white!important;font-size:14px;font-weight:600;display:inline-flex;align-items:center;min-height:48px;gap:8px}
+#app .rs-entry-tel{margin:0 0 -8px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+#app .rs-entry-dir{flex-direction:column;font-size:11px;line-height:1.2;color:#ddd!important;gap:5px;min-height:52px;justify-content:center;min-width:64px}
+#app .rs-entry-missing{font-size:12px;color:#a9a9a9;margin-top:4px}
+@media(max-width:375px){
+#app .app.has-map-hero{--gap:11px}
+#app .rs-nav :is(.rs-id,.rs-log) svg{display:none}
+#app .rs-nav .rs-word{font-size:18px}
+#app .rs-call{padding:0 10px}
+#app .rs-call span{display:none}
+#app .rs-loc .rs-locality-name{font-size:14px}
+#app .app .national-grid .nat-card .nat-label{font-size:11px!important}
+}
+@media(max-width:342px){
+#app .rs-nav .rs-id svg{display:block}
+#app .rs-nav .rs-id span{display:none}
+#app .app .national-grid .nat-card .nat-label{font-size:10.5px!important}
+#app .rs-contact{gap:7px}
+#app .rs-contact-hint{font-size:12px}
+#app .rs-contact-meta button{font-size:11px}
+}
+@media(max-height:550px) and (orientation:landscape){
+#app .app .map-hero .rs-real-map{height:230px!important}
+#app .app .map-hero .rs-real-map.rs-big{height:77svh!important}
+}
+/* Directory and secondary controls */
+#app .rs-call{min-height:48px;padding-block:0}
+#app .rs-contact{padding-block:4px;min-height:58px}
+#app .rs-contact-hint{min-height:46px}
+#app .rs-left-tools, #app .rs-right-tools,#app .rs-here{background:#0b0b0bf2;border:1px solid var(--rs-stroke)}
+#app .rs-sidebar-container{background:#101010!important;border-radius:14px 0 0 14px!important;padding-bottom:env(safe-area-inset-bottom)}
+#app .rs-sidebar-container .drawer-header{padding:10px 12px 6px 20px!important;border-bottom:1px solid var(--rs-stroke)}
+#app .rs-sidebar-container .close-btn{min-width:48px;min-height:48px;color:white!important;background:transparent!important}
+#app .rs-sidebar-container .menu-item{min-height:50px!important;gap:12px!important;padding:8px 17px!important;border-radius:0!important;color:#eee;font:520 14px/1.3 system-ui}
+#app .rs-sidebar-container .m-label{font:520 14px/1.3 system-ui!important;color:#f2f2f2!important}
+#app .rs-sidebar-container .m-icon{background:none!important;color:white!important;border:0!important;width:24px!important;height:24px!important}
+#app .rs-sidebar-container .m-chevron{color:#aaa!important;opacity:1!important}
+#app .rs-sidebar-container button[style*="gradient"]{background:white!important;color:#080808!important;box-shadow:none!important;min-height:46px;border-radius:8px!important}
+#app .rs-sidebar-container .info-block{background:none!important;border:0!important;margin:0!important;padding:0 12px!important}
+#app .rs-sidebar-container .demo-btn{min-height:46px!important;background:#191919!important;color:white!important;border-radius:8px!important;font-size:14px!important}
+#app .app .filters{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px!important;mask-image:none;padding:6px var(--gap) 12px!important}
+#app .app .filters .chip{white-space:normal!important;overflow-wrap:anywhere;min-height:40px!important;padding:4px 2px!important;border-radius:7px!important;background:#161616!important;border:1px solid var(--rs-stroke)!important;font-size:12px!important;color:#e1e1e1!important}
+#app .app .filters .chip-on{background:#f6f6f6!important;color:#111!important;font-weight:650!important}
+#app .app .modal-backdrop .triage-sheet{background:#121212!important;border-radius:16px!important;width:min(440px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;max-height:94dvh!important;overflow-y:auto!important;box-shadow:none!important}
+#app .triage-sheet .triage-hd-tag{display:none}
+#app .triage-sheet .triage-hd-sub,#app .triage-sheet .triage-res,#app .triage-sheet .triage-skip-btn{color:#cfcfcf!important;font-size:13px!important;line-height:1.4}
+#app .triage-sheet .triage-sos{min-height:48px!important;color:white!important;background:#cc252b!important;font-weight:700!important;border:0!important}
+#app .triage-sheet .triage-qtxt{font-size:15px!important;color:#fff!important}
+#app .triage-sheet .triage-opt{color:#e9e9e9!important;background:#1b1b1b!important;min-height:48px!important;height:auto!important;white-space:normal!important;padding:10px!important;line-height:1.3!important;font-size:14px!important;border-radius:9px!important}
+#app .triage-sheet .triage-opt:is(.py,.pn,.pb,.pc){background:#fafafa!important;color:#111!important}
+#app .triage-sheet .triage-rc{border:1px solid currentColor!important}
+#app .triage-sheet .triage-opt:is(.py,.pn,.pb,.pc) .triage-rc-inner{background:currentColor!important}
+#app .triage-sheet .triage-fbtn:not(.off),#app .medical-id-fullscreen .bottom-bar .save-btn{color:#111!important;background:#f7f7f7!important;box-shadow:none!important}
+#app .triage-sheet .triage-skip-btn{min-height:46px}
+#app .triage-sheet .triage-fbtn.off{opacity:1!important;background:#1b1b1b!important;color:#aaa!important}
+#app .medical-id-fullscreen .bottom-bar{display:grid;grid-template-columns:1.15fr 1fr;align-items:stretch;padding-inline:12px}
+#app .medical-id-fullscreen .bottom-bar .skip-btn{margin:0!important;height:auto!important;white-space:normal!important;line-height:1.3!important;font-size:13px!important;text-align:center!important;color:inherit!important}
+#app .medical-id-fullscreen .theme-dark .bottom-bar{background:#111!important}
+#app .medical-id-fullscreen .theme-dark .hero-title,#app .medical-id-fullscreen .theme-dark .hero-title em{color:white!important}
+#app .medical-id-fullscreen .progress-fill{background:currentColor!important}
+#app .medical-id-fullscreen .theme-dark .card{background:#1a1a1a!important}
+#app .medical-id-fullscreen .theme-dark .privacy-banner{background:#141414!important;border-color:var(--rs-stroke)!important}
+#app .medical-id-fullscreen .theme-dark .privacy-title{color:white}
+#app .medical-id-fullscreen .theme-dark .privacy-icon-box{background:none!important}
+#app .medical-id-fullscreen .theme-dark :is(.field-input,.field-select,.contact-input){color:#f4f4f4!important}
+#app .medical-id-fullscreen .theme-dark .field-label{color:#c3c3c3!important}
+#app .medical-id-fullscreen :is(input,select){font-size:16px}
+#app .lang-picker-card,#app .offline-trip-fullscreen .sheet,#app .tut-container{filter:grayscale(1)}
+@media(max-width:349px){
+#app .app .filters .chip{font-size:11px!important}
+#app .triage-sheet .triage-opt{font-size:12px!important}
+#app .triage-sheet :is(.triage-qs,.triage-hd){padding-inline:13px!important}
+}
+@media(prefers-reduced-motion:reduce){#app :is(.rs-nav,.rs-choices,.rs-contact,.rs-share,.triage-sheet) *{transition:none!important;animation:none!important}}
+#app .modal-backdrop:has(.triage-sheet){padding:12px!important;align-items:center!important;justify-content:center!important}
+#app .modal-backdrop .triage-sheet{margin-inline:auto!important;align-self:center!important;box-sizing:border-box}
+#app .triage-sheet .triage-opt .triage-rc{flex:none}
+#app .rs-entry-dir{max-width:32%;text-align:center;overflow-wrap:anywhere}
+#app .rs-here,#app .rs-left-tools,#app .rs-right-tools,#app .rs-stat{z-index:800!important}
+#app .rs-nav .rs-id{max-width:45%;overflow-wrap:anywhere}
+#app .rs-loc .rs-locality-name{font-size:15px}
+#app .rs-contact-hint,#app .rs-call{min-height:48px}
+#app .rs-contact-meta button{margin:-3px 0;padding:3px 0}
+#app .rs-nav button,#app .rs-share button,#app .rs-contact-meta button,#app .rs-contact-hint{box-shadow:none!important}
+#app .rs-contact-hint{letter-spacing:-.05px}
+#app .rs-entry-tel{max-width:100%;word-break:break-word}
+#app .rs-contact-meta button{overflow-wrap:anywhere;max-width:100%}
+#app .app .mh-dock-header,#app .app .mh-dock-seeall{min-height:46px}
+#app .rs-real-map .leaflet-bar a{color:#222}
+#app .rs-user-marker{pointer-events:none!important}
+#app .app .map-hero .rs-real-map.rs-big{height:max(52svh,calc(100svh - 237px - env(safe-area-inset-top)))!important}
+@media(max-height:550px) and (orientation:landscape){#app .app .map-hero .rs-real-map.rs-big{height:85svh!important}}
+@media(max-width:360px){#app .rs-loc .rs-locality-name{font-size:14px}}
+#app .rs-real-map :is(.rs-left-tools,.rs-right-tools,.rs-here){z-index:1100!important;transform:translateZ(0)}
+#app .rs-real-map :is(.rs-left-tools,.rs-right-tools,.rs-here) svg{color:#fff!important;stroke:#fff!important;display:block;position:relative;overflow:visible}
+#app .triage-sheet .triage-opt .triage-rc-inner{border:0!important;width:8px!important;height:8px!important;transform:none!important;border-radius:50%;margin:0!important}
+#app .triage-sheet .triage-opt:is(.py,.pn) .triage-rc-inner{background:#111!important}
+#app .app>#nearby-services{scroll-margin-top:0}
+
+/* Appearance is shared by the map, overlays and field logger. */
+:root{--rs-paper:#080808;--rs-ink:#fafafa;--rs-dim:#b9b9b9;--rs-stroke:rgba(255,255,255,.65);--rs-surface:#1d1d1d}
+:root[data-appearance=light]{color-scheme:light;--rs-paper:#fff;--rs-ink:#111;--rs-dim:#545454;--rs-stroke:rgba(0,0,0,.65);--rs-surface:#f3f3f3}
+#app .rs-theme-picker{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--rs-surface);border:1px solid var(--rs-stroke);padding:4px;border-radius:12px;margin:2px 14px}
+#app .rs-theme-picker button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;border:0;border-radius:8px;font-size:14px;font-weight:600;background:none;color:var(--rs-dim)}
+#app .rs-theme-picker button[aria-pressed=true]{background:var(--rs-ink);color:var(--rs-paper)}
+:root[data-appearance=light],:root[data-appearance=light] body,:root[data-appearance=light] #app{background:#fff!important;color:#111}
+:root[data-appearance=light] #app .app.has-map-hero{--ft-bg:#fff;--ft-panel:#f4f4f4;--ft-line:var(--rs-stroke);--ft-text:#111;--ft-muted:#555;color:#111!important;background:#fff!important}
+:root[data-appearance=light] #app .app :is(.map-hero,.map-hero-header,.map-hero-dock,.dock-interactive-zone,.rs-nav.toolbar){background:#fff!important;color:#111!important}
+:root[data-appearance=light] #app .app :is(.rs-nav button,.rs-loc button,.rs-locality-name,.rs-name,.rs-contact-meta button,.rs-entry-name,.rs-entry-meta strong,.rs-entry-tel,.rs-entry-dir,.rs-shut,.mh-dock-kicker,.rs-word,.sec-title,.rs-contact-hint,.mh-dock-seeall,.btn-prioritise,.arrow,.rs-km){color:#151515!important}
+:root[data-appearance=light] #app .app :is(.rs-locality,.rs-location-detail,.rs-health,.rs-contact-meta,.rs-entry-meta,.rs-entry-missing,.sec-note,.cc-capability,.cc-reason,.cached-note){color:var(--rs-dim)!important}
+:root[data-appearance=light] #app .app :is(.rs-loc,.rs-contact,.rs-entry,.rs-entry-meta span,.rs-health,.filters,.mh-dock-header){border-color:var(--rs-stroke)!important}
+:root[data-appearance=light] #app .rs-selected{border-color:var(--rs-stroke)}
+:root[data-appearance=light] #app .app :is(.rs-copy,.rs-call,.filters .chip-off,.btn-prioritise,#open-triage-btn,.offline-banner,.cached-note,.permission-disclaimer,.status-strip){border-color:var(--rs-stroke)!important;background:#f6f6f6!important;color:#161616!important}
+:root[data-appearance=light] #app .app .filters .chip-on,:root[data-appearance=light] #app .app .pd-button{background:#111!important;color:white!important;border-color:var(--rs-stroke)!important}
+:root[data-appearance=light] #app .app .dock-interactive-zone .national-grid{background:#f1f1f1!important}
+:root[data-appearance=light] #app .app .national-grid .nat-card .nat-label{color:#4b4b4b!important}
+:root[data-appearance=light] #app .app .national-grid .nat-card .nat-num{color:#111!important}
+:root[data-appearance=light] #app .app .national-grid .nat-card+.nat-card:before{background:var(--rs-stroke)!important}
+:root[data-appearance=light] #app .app .rs-send{color:#fff!important;background:#cd2429}
+:root[data-appearance=light] #app .app .rs-send:disabled{background:#656565}
+:root[data-appearance=light] #app .app .rs-send *{color:white}
+:root[data-appearance=light] #app .app .rs-real-map,:root[data-appearance=light] #app .app .rs-real-map .leaflet-container{background:#e5e5e5!important}
+:root[data-appearance=light] #app .rs-real-map .leaflet-tile-pane{filter:grayscale(1) brightness(.815) contrast(1.61)}
+:root[data-appearance=light] #app .rs-real-map :is(.rs-left-tools,.rs-right-tools,.rs-here){background:#fffffff7!important;box-shadow:0 1px 5px #0002;border:1px solid var(--rs-stroke)}
+:root[data-appearance=light] #app .rs-real-map :is(.rs-left-tools,.rs-right-tools,.rs-here) svg{stroke:#111!important;color:#111!important}
+:root[data-appearance=light] #app .rs-real-map :is(.rs-left-tools,.rs-right-tools) button+button{border-top-color:var(--rs-stroke)}
+:root[data-appearance=light] #app .rs-real-map :is(.leaflet-control-attribution,.leaflet-control-attribution a){background:#ffffffce!important;color:#474747!important}
+:root[data-appearance=light] #app .rs-real-map .rs-stat{background:white;border:1px solid var(--rs-stroke);box-shadow:0 1px 4px #0002}
+:root[data-appearance=light] #app .rs-real-map .rs-user-dot2{background:black!important;border-color:#fff!important;box-shadow:0 0 0 1px #111,0 0 0 8px #1112!important}
+:root[data-appearance=light] #app .rs-real-map .rs-user-dot2.is-lost{background:#888!important;border-style:dashed!important}
+:root[data-appearance=light] #app .app :is(.rs-sidebar-container,.medical-id-fullscreen,.medical-id-fullscreen .app,.medical-id-fullscreen .bottom-bar,.triage-sheet){background:white!important;color:#111!important;border-color:var(--rs-stroke)!important}
+:root[data-appearance=light] #app .app :is(.drawer-title,.close-btn,.m-label,.m-icon,.m-chevron,.pd-text,.pd-text strong,.pd-icon,.menu-item,.hero-title,.hero-title em,.triage-hd-title,.triage-qtxt,.triage-qico,.donor-title){color:#111!important}
+:root[data-appearance=light] #app .app :is(.drawer-header,.divider,.triage-rule,.privacy-banner,.medical-id-fullscreen .card,.medical-id-fullscreen .field,.contact-card,.contact-field,.donor-card){border-color:var(--rs-stroke)!important}
+:root[data-appearance=light] #app .app :is(.menu-item,.close-btn){background:white!important}
+:root[data-appearance=light] #app .app :is(.demo-btn,.rs-sidebar-container .info-block .demo-btn,.triage-opt,.triage-res,.triage-qico,.medical-id-fullscreen .card,.medical-id-fullscreen .contact-card,.medical-id-fullscreen .donor-card,.medical-id-fullscreen .privacy-banner){background:#f6f6f6!important;color:#171717!important;border-color:var(--rs-stroke)!important}
+:root[data-appearance=light] #app .app :is(.rs-sidebar-container button[style*="gradient"],.medical-id-fullscreen .bottom-bar .save-btn,.triage-sheet .triage-fbtn:not(.off),.triage-opt.py,.triage-opt.pn){background:#111!important;color:#fff!important;border-color:var(--rs-stroke)!important}
+:root[data-appearance=light] #app .app .triage-sheet .triage-opt:is(.py,.pn) .triage-rc-inner{background:white!important}
+:root[data-appearance=light] #app .app .triage-fbtn.off{background:#eee!important;color:#626262!important}
+:root[data-appearance=light] #app .app :is(.triage-hd-sub,.triage-skip-btn,.progress-label,.field-note,.hero-desc,.privacy-text,.donor-sub,.bottom-bar .skip-btn){color:#505050!important}
+:root[data-appearance=light] #app .app .medical-id-fullscreen :is(.field-input,.field-select,.contact-input,.privacy-title,.sec-title,.field-label,.contact-label,.progress-fill){color:#181818!important}
+:root[data-appearance=light] #app .app .medical-id-fullscreen input::placeholder{color:#666!important}
+:root[data-appearance=light] #app .app .medical-id-fullscreen .field-note{background:#eee!important}
+:root[data-appearance=light] #app .app .medical-id-fullscreen .skip-btn{border-color:var(--rs-stroke)!important}
+/* The location chooser has its own legacy palette. */
+:root[data-appearance=light] #app .manual-location-modal{color:#151515;background:#fff;border-color:var(--rs-stroke);box-shadow:0 -4px 22px #0002}
+:root[data-appearance=light] #app .manual-location-modal :is(.mlm-title,.mlm-close,.mlm-back,.mlm-result-name){color:#151515}
+:root[data-appearance=light] #app .manual-location-modal :is(.mlm-text,.mlm-result-sub,.mlm-no-results,.mlm-map-hint,.mlm-searching){color:#505050}
+:root[data-appearance=light] #app .manual-location-modal :is(.mlm-option,.mlm-search-input,.mlm-result-item){background:var(--rs-surface);border-color:var(--rs-stroke);color:#111}
+#app .manual-location-modal .mlm-search-input:focus{border-color:currentColor}
+#app .manual-location-modal .mlm-search-input::placeholder{color:var(--rs-dim);opacity:1}
+#app .offline-trip-fullscreen .sheet{max-height:calc(100dvh - 48px - env(safe-area-inset-top));overflow-y:auto;overscroll-behavior:contain}
+#app .offline-trip-fullscreen .route-field,#app .offline-trip-fullscreen .route-input{min-width:0}
+#app .offline-trip-fullscreen :is(.head-sub,.route-label,.route-input-icon,.route-suggest-context,.quick-label,.cancel-btn){color:var(--rs-dim)}
+#app .offline-trip-fullscreen .route-input::placeholder{color:var(--rs-dim);opacity:1}
+#app .offline-trip-fullscreen .cache-btn:disabled{background:var(--rs-surface);color:var(--rs-dim);border:1px solid var(--rs-stroke)}
+#app .offline-trip-fullscreen :is(.cache-btn:enabled,.quick-chip.selected){background:var(--rs-ink);color:var(--rs-paper)}
+
+/* Existing edges in the secondary screens share one opaque theme colour.
+   Keep the map layers, loading rings and keyboard cues independent. */
+#app .app :is(.rs-sidebar-container,.demo-btn,.manual-location-modal,.mlm-header,.mlm-search-input,.mlm-option,.mlm-map-hint,.mlm-result-item,.cached-note,.status-strip,.empty,.btn-prioritise,.lang-picker-compat-warn,.lang-picker-tile,.tut-card,.tut-btn-outline,.modal,.modal__actions,.modal__header-row,.modal__secondary,.pin-input,.response-card,.maps-link,.dispatcher-card-wrapper,.dx-header,.dx-row,.dx-eta-card,.dx-pill,.crash-alert__manual-calls a,.crash-sos-sent__btn){border-color:var(--rs-stroke)!important}
+#app .app #open-triage-btn{border-color:var(--rs-stroke)!important}
+#app .app :is(.triage-sheet,.triage-opt,.triage-res,.triage-fbtn.off){border-color:var(--rs-stroke)!important}
+#app .app .triage-sheet .triage-rc{border-color:var(--rs-stroke)!important}
+#app .app .triage-sheet .triage-opt:is(.py,.pn,.pb,.pc) .triage-rc{border-color:var(--rs-paper)!important}
+#app .app :is(.divider,.triage-rule,.triage-handle-bar,.handle,.tut-line),#app .offline-trip-fullscreen .quick-label:after{background:var(--rs-stroke)!important;opacity:1}
+#app .offline-trip-fullscreen :is(.sheet-head,.head-badge,.spine-dot,.route-input-wrap,.route-suggest,.route-suggest-item,.quick-chip,.use-location-btn,.info-strip){border-color:var(--rs-stroke)!important}
+#app .offline-trip-fullscreen .spine-dot.filled{background:var(--rs-stroke)}
+#app .offline-trip-fullscreen .spine-line{background:repeating-linear-gradient(to bottom,var(--rs-stroke) 0 4px,transparent 4px 8px)}
+#app .medical-id-fullscreen :is(.card,.bottom-bar,.privacy-banner,.field,.field-row,.field-note,.contact-card,.contact-field,.contact-head,.donor-card,.skip-btn,.medical-id__contact-group,.medical-id__row){border-color:var(--rs-stroke)!important}
+#app .medical-id-fullscreen .ios-switch:not(.on){background:var(--rs-paper)!important;box-shadow:inset 0 0 0 1px var(--rs-stroke)}
+#app .medical-id-fullscreen .ios-switch:not(.on):after{background:var(--rs-stroke)!important}
+#app .medical-id-fullscreen .ios-switch.on{background:var(--rs-stroke)!important}
+#app .medical-id-fullscreen .ios-switch.on:after{background:var(--rs-paper)!important}
+#app :is(.medical-id-fullscreen .progress-bar,.tut-progress-track,.route-planner__progress-bar){height:5px!important;background:var(--rs-paper)!important;box-shadow:inset 0 0 0 1px var(--rs-stroke)}
+#app :is(.medical-id-fullscreen .progress-fill,.tut-progress-fill,.route-planner__progress-fill){background:var(--rs-stroke)!important}
+
+/* Dispatch details and confirmation dialogs. Some surfaces have a fixed
+   fill, so their outlines follow the panel's own background. */
+#app :is(.modal:not(.modal-content),.crash-alert,.roadsos-demo-toast,.sos-track-block,.dispatcher-card-wrapper .card-dark){--rs-stroke:rgba(255,255,255,.65)}
+#app :is(.crash-sos-sent,.dispatcher-card-wrapper .card-light){--rs-stroke:rgba(0,0,0,.65)}
+#app :is(.modal,.modal__header-row,.modal__header-icon,.modal__secondary,.modal__actions,.crash-mode,.crash-alert__siren-indicator,.crash-alert__countdown,.crash-alert__cancel-zone,.crash-alert__auto-countdown,.crash-alert__speaking,.roadsos-demo-toast,.crash-sos-sent,.crash-sos-sent__btn--wa,.crash-sos-sent__btn--sms,.sos-dispatch,.sos-dispatch__row,.sos-dispatch__btn--wa,.sos-dispatch__btn--sms,.sos-dispatch__done,.sos-track-block,.sos-track-url,.sos-track-copy,.sos-nudge){border-color:var(--rs-stroke)!important}
+#app .dispatcher-card-wrapper :is(.card-light,.card-dark,.card-top,.loc-row,.footer,.icon-amb,.icon-pol,.icon-gen){border-color:var(--rs-stroke)!important}
+#app .dispatcher-card-wrapper .svc-row:not(:last-child):after{background:var(--rs-stroke)}
+#app .dispatch-overlay :is(.dx-header,.dx-pill-live,.dx-pill-demo,.dx-status-icon,.dx-eta-card,.dx-row,.dx-row-tag,.dx-circle-row,.dx-circle-avatar,.dx-close-btn){border-color:var(--rs-stroke)!important}
+#app :is(.route-planner__chips,.route-planner__input-wrap input,.route-planner__chip,.route-planner__suggest,.route-planner__result--err,.route-planner__progress,.route-planner__result--ok){border-color:var(--rs-stroke)!important}
+#app .rs-sidebar-container .menu-item :is(.m-icon,.m-chevron) svg{stroke:var(--rs-stroke);opacity:1}
+
+/* Response screen. Red marks emergency calls, blue marks location and police,
+   and amber identifies a message that needs checking. */
+body:has(.rr-screen){overflow:hidden}
+#app .app .rr-screen{--rr-red:#d12630;--rr-blue:#275fb9;--rr-note:#ffce75;--rr-tint:#302211;--rr-line:#c59343;--rr-accent:#8cbcff;background:var(--rs-paper)!important;color:var(--rs-ink)!important;z-index:9500;font:14px/1.4 system-ui,sans-serif;overflow:hidden;letter-spacing:normal}
+:root[data-appearance=light] #app .app .rr-screen{--rr-note:#743900;--rr-tint:#fff4df;--rr-line:#ac6800;--rr-accent:#174f9c}
+.rr-screen :is(h2,h3){margin:0;font-family:inherit;color:inherit}
+.rr-screen svg{flex:none}
+.rr-screen .red,.rr-mark{background:var(--rr-red);color:white}
+.rr-screen .blue{background:var(--rr-blue);color:white}
+.rr-top,.rr-close,.rr-hero,.rr-detail,.rr-call,.rr-action,.rr-warning{display:flex;align-items:center;gap:11px}
+.rr-top{padding:max(4px,env(safe-area-inset-top)) 16px 4px;font-size:19px;letter-spacing:-.5px;border-bottom:1px solid var(--rs-stroke)}
+.rr-mark,.rr-symbol,.rr-icon{display:grid;place-items:center;flex:none;border-radius:8px;width:28px;height:28px}
+.rr-demo{color:var(--rr-note);font-size:13px}
+#app .rr-close{margin-left:auto;border:0;background:none;color:inherit;min-height:46px;font-size:14px;font-weight:620;gap:5px;padding:0 3px}
+.rr-main{min-height:0;flex:1;overflow:auto;overscroll-behavior:contain;padding:20px 16px max(22px,env(safe-area-inset-bottom))}
+.rr-symbol{width:54px;height:54px;border-radius:15px}
+.rr-desc{display:flex;flex-direction:column;min-width:0;flex:1;overflow-wrap:anywhere;gap:2px}
+.rr-kicker,.rr-label,.rr-time span{font-size:12px;color:var(--rs-dim);font-weight:550;letter-spacing:.1px}
+.rr-hero h2{font-size:clamp(19px,5.4vw,25px);letter-spacing:-.7px;line-height:1.15;font-weight:750}
+.rr-time{display:grid;text-align:right}
+.rr-time strong{font-size:23px;font-variant-numeric:tabular-nums;letter-spacing:-.8px;line-height:1.1}
+.rr-warning{align-items:flex-start;margin-top:18px;border:1px solid var(--rr-line);border-radius:11px;padding:12px;background:var(--rr-tint);color:var(--rr-note);gap:9px}
+.rr-warning strong{font-size:15px}
+.rr-warning svg{margin-top:1px}
+.rr-warning span{color:var(--rs-ink);font-size:13px;line-height:1.42}
+.rr-box{margin-top:21px}
+.rr-box h3{font-size:17px;letter-spacing:-.3px;line-height:1.25;margin-bottom:10px;font-weight:720}
+#app .rr-call{min-height:62px;border-radius:11px;text-decoration:none;padding:9px 14px;margin:8px 0;font-weight:550}
+#app .rr-call.plain{background:var(--rs-surface);border:1px solid var(--rs-stroke);color:var(--rs-ink)}
+.rr-call .rr-desc{gap:0}
+.rr-call strong{font-size:15px;line-height:1.3}
+.rr-phone{line-height:20px;font-size:18px;font-variant-numeric:tabular-nums;font-weight:720;letter-spacing:.15px}
+.plain .rr-phone{font-size:14px;font-weight:550}
+.rr-action{gap:6px;font-size:14px;font-weight:670}
+.rr-detail{border-top:1px solid var(--rs-stroke);padding:11px 0;align-items:flex-start}
+.rr-detail svg{color:var(--rr-accent);margin:3px 3px 0 2px}
+.rr-detail strong{font-size:15px;font-weight:640;font-variant-numeric:tabular-nums}
+.rr-detail .rr-label{font-size:13px}
+.rr-sub{font-size:13px}
+.rr-photo img{max-width:100%;border-radius:10px}
+.rr-photo summary{padding:12px 0;font-weight:600}
+@media(max-width:365px),(max-height:710px){
+.rr-main{padding:13px 12px 24px}
+.rr-symbol{width:44px;height:44px;border-radius:12px}
+.rr-hero{gap:8px}
+.rr-time strong{font-size:20px}
+.rr-warning{margin-top:13px;padding:9px}
+.rr-box{margin-top:15px}
+#app .rr-call{padding:7px 10px;min-height:56px}
+.rr-detail{padding:8px 0}}
+#app .rr-call.plain .rr-icon{color:var(--rr-accent)}
+#app .rr-call.plain .rr-action{color:var(--rr-accent)}
+#app .rr-call.plain[href="tel:112"] .rr-phone{line-height:20px;font-size:18px;font-weight:720}
+#app .rr-call.plain[href="tel:112"] .rr-icon{color:#ec4349}
+:root[data-appearance=light] #app .rr-call.plain[href="tel:112"] .rr-icon{color:#bd1820}
+#app .app .rs-real-map .rs-stat{display:flex;align-items:center;top:10px;padding:0 0 0 10px;text-align:left;pointer-events:auto;max-width:calc(100% - 128px);border-radius:10px;gap:9px;border:1px solid #000a;background:white;color:#111}
+.rs-stat>div{min-width:0}
+.rs-stat :is(.rs-short,.rs-metrics){white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.rs-short{max-width:17ch;font-size:12px;line-height:16px;font-weight:590}
+.rs-metrics{font-size:13px;line-height:17px;font-weight:740}
+#app .rs-google{color:#111;display:grid;place-items:center;height:44px;width:44px;flex:none;position:relative}
+.rs-google:before{position:absolute;content:"";height:24px;width:1px;background:#000a;left:0}
+#app .rr-preview,.sim-end{width:100%;min-height:48px;background:var(--rs-ink);color:var(--rs-paper);display:flex;align-items:center;justify-content:center;gap:9px;border:0;border-radius:10px;font:650 14px system-ui;margin-top:12px}
+#app .rr-preview svg:last-child{margin-left:auto}
+#app .rr-preview{padding:10px 13px}
+#app .rr-top{gap:7px}
+#app .rr-demo{margin-left:6px;letter-spacing:0;font-size:12px}
+.rs-sim{margin:auto;background:var(--rs-paper);color:var(--rs-ink);border:1px solid var(--rs-stroke);border-radius:18px;padding:0;width:min(460px,calc(100% - 20px));max-height:94dvh;overflow:auto;font:14px/1.4 system-ui}
+.rs-sim::backdrop{background:#000b}
+.rs-sim header,.sim-hero,.sim-row,.sim-event{display:flex;align-items:center;gap:10px}
+.rs-sim header{position:sticky;top:0;background:var(--rs-paper);border-bottom:1px solid var(--rs-stroke);font-weight:720;font-size:17px;padding:4px 6px 4px 16px;z-index:2}
+.rs-sim header button{margin-left:auto;display:grid;place-items:center;background:none;color:inherit;border:none;width:44px;height:44px}
+.sim-body{padding:14px 16px 18px}
+.sim-body p{border-radius:8px;padding:10px 12px;font-size:13px;color:#713600;background:#fff0cd;margin:0}
+.sim-hero{margin:17px 0}
+.sim-hero>span{display:grid;place-items:center;background:#d12630;color:white;border-radius:12px;width:48px;height:48px;flex:none}
+.sim-hero h2{font:720 18px/1.2 system-ui;letter-spacing:-.5px;margin:2px 0;overflow-wrap:anywhere}
+.sim-hero b{font:710 21px system-ui;font-variant-numeric:tabular-nums;margin-left:auto}
+.sim-body h3{font:680 16px system-ui;margin:18px 0 9px}
+.sim-event,.sim-row{border-top:1px solid var(--rs-stroke);min-height:44px;padding:9px 0;font-size:13px;overflow-wrap:anywhere}
+.sim-event svg{flex:none}
+.sim-row strong,.sim-event strong{text-align:right;margin-left:auto;max-width:60%}
+.sim-event strong{flex:none;font-size:12px}
+.sim-event.done :is(strong,svg){color:#69dbac}
+:root[data-appearance=light] .sim-event.done :is(strong,svg){color:#006441}
+body:has(.rs-sim[open]){overflow:hidden}
+#app .rs-demo-label{color:var(--rs-ink);font-weight:660;white-space:nowrap;font-size:11px}
+@media(max-width:370px){#app .rs-location-detail{gap:3px 6px;font-size:11px}#app .rs-health:not(:empty){padding-inline-start:6px}}
+
+/* Incident summary and available actions */
+#app .rr-main{padding:12px 14px max(16px,env(safe-area-inset-bottom))}
+#app .rr-box{margin-top:14px}
+#app .rr-box h3{margin-bottom:6px;font-size:16px}
+#app .rr-detail{padding:8px 0;gap:7px}
+#app .rr-detail .rr-label{font-size:11px}
+#app .rr-detail strong{font-size:14px}
+#app .rr-quick{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr));gap:8px;margin-top:12px}
+#app .rr-quick .rr-call,#app .rr-circle .rr-call{margin:0;padding:8px 10px;gap:7px;min-height:54px}
+#app .rr-quick .rr-action{font-size:0;gap:0}
+#app .rr-quick .rr-icon{width:20px}
+#app .rr-quick strong{font-size:13px}
+#app .rr-circle{display:grid;gap:6px;margin-bottom:6px}
+#app .rr-circle .rr-action{font-size:13px}
+#app .rr-person{display:flex;align-items:center;gap:8px;min-height:38px;font-size:14px;overflow-wrap:anywhere}
+#app .rr-person span{margin-inline-start:auto;font-size:12px;color:var(--rs-dim)}
+#app .rr-note{font-size:13px;line-height:1.4;color:var(--rs-dim);margin:6px 0 12px}
+#app .rr-finish{width:100%;min-height:46px;background:var(--rs-surface);border:1px solid var(--rs-stroke);border-radius:10px;color:inherit;font-size:15px;font-weight:650}

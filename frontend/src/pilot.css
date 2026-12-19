@@ -1,0 +1,49 @@
+
+#app .app.has-map-hero {padding-bottom:calc(100px + env(safe-area-inset-bottom))!important}
+#app .app .map-hero.compact .rs-real-map:not(.rs-big) {height:clamp(200px,27svh,310px)!important}
+.pilot-row,.rescue-bar {display:flex;gap:8px;padding:4px var(--gap) 9px;background:var(--rs-paper)}
+.pilot-row button,.rescue-bar :is(a,button),.pilot-wide,.urgent-head button {
+  flex:1;display:flex;gap:6px;align-items:center;justify-content:center;min-height:46px;
+  font:650 14px/1.25 system-ui;border:1px solid var(--rs-stroke);border-radius:10px;
+  background:var(--rs-surface);color:var(--rs-ink);text-decoration:none;padding:6px;overflow-wrap:anywhere
+}
+.pilot-row button[aria-pressed=true]{background:var(--rs-ink);color:var(--rs-paper)}
+#app .rescue-bar {position:fixed;z-index:410;bottom:0;inset-inline:0;margin:auto;max-width:620px;
+  border-top:1px solid var(--rs-stroke);padding:8px 10px calc(8px + env(safe-area-inset-bottom));box-shadow:0 -6px 16px #0002}
+#app .rescue-bar a{font-size:21px;min-height:54px}
+#app .rescue-bar button{flex:1.65;background:#c4202a;color:white;border:0;font-size:15px}
+#app .app .map-hero-dock.emergency-mode{position:fixed!important;display:block!important;inset:0!important;transform:none!important;
+  height:100dvh!important;max-height:100dvh!important;overflow:auto!important;pointer-events:auto!important;
+  background:var(--rs-paper)!important;color:var(--rs-ink);padding:calc(16px + env(safe-area-inset-top)) 16px 40px!important;z-index:4000}
+.urgent-head button{float:right;padding:8px 12px}
+.urgent-head h2{margin:8px 0 20px;font-size:24px}
+.urgent-head p {font-size:17px;margin:6px 0}
+#app .app .emergency-mode .national-grid {display:grid!important;grid-template-columns:1fr 1fr;gap:6px!important;background:none!important}
+#app .app .emergency-mode .national-grid .nat-card{background:var(--rs-surface)!important;border:1px solid var(--rs-stroke)!important;min-height:89px!important;border-radius:12px!important}
+#app .app .emergency-mode .national-grid .nat-card:before{display:none!important}
+#app .app .emergency-mode .national-grid .nat-card .nat-num{font-size:30px!important}
+#app .app .emergency-mode .rs-send{min-height:68px}
+.pilot-wide {width:100%;margin:12px 0}
+.pilot-info {font:500 13px/1.45 system-ui;color:var(--rs-dim);margin:4px 0}
+.pilot-info summary {padding:11px 0;color:var(--rs-ink);font-weight:650;cursor:pointer}
+.pilot-info p {margin:3px 0;overflow-wrap:anywhere}
+.rs-sidebar-container .pilot-info{margin:4px 18px}
+.protect {margin:10px 0 16px;padding:14px;border-radius:14px;background:var(--rs-surface);color:var(--rs-ink);border:1px solid var(--rs-stroke)}
+.protect strong,.protect p {line-height:1.4}
+.protect p {margin:6px 0;font-size:14px}
+.protect-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(122px,1fr));gap:8px;margin:12px 0;font-size:13px;line-height:1.35}
+.protect-grid span{display:flex;align-items:flex-start;gap:6px}
+.protect-grid b{font-size:15px}
+#app .protect button {padding:9px 12px;background:var(--rs-paper);color:var(--rs-ink);border:1px solid var(--rs-stroke);border-radius:9px;min-height:44px;font-weight:650}
+#app .tl-page button:disabled{opacity:.52}
+#app .tl-header{flex-wrap:wrap}
+html.hc {--rs-stroke:currentColor;--rs-dim:var(--rs-ink);--rs-red:#ba101b}
+html.hc #app :is(button,a,summary){outline:2px solid var(--rs-ink)!important;outline-offset:-2px;font-weight:750!important}
+html.hc #app .app :is(.rs-entry-meta,.rs-location-detail,.nat-label,.rs-health,.rs-entry-missing,.pilot-info,.rr-sub,.tl-hint){color:var(--rs-ink)!important;font-weight:700!important;font-size:15px!important}
+html.hc #app :focus-visible {outline:4px solid #ff9500!important}
+
+#app .pilot-row a.pilot-wide {margin:4px 0;background:#b91925;color:white;min-height:50px;font-size:16px}
+#app .tl-page .protect-grid span {min-width:0;overflow-wrap:anywhere}
+#app .tl-page .tl-header button {white-space:normal}
+#app .app .map-hero .rescue-bar svg {flex-shrink:0}
+#app .app .emergency-mode .urgent-head h2 {overflow-wrap:anywhere}

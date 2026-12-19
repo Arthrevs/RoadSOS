@@ -22,11 +22,12 @@ export default function CountryEmergency({ numbers, contacts }) {
 
   return (
     <>
-      <div className="national-grid">
+      <div className="national-grid" role="group" aria-label={t("header.emergency_numbers")}>
         {EMERGENCY_CONFIG.map(({ key, i18nKey, short, Icon, color }) => {
           const num = vals[key];
           if (!num) return null;
-          const label = t(i18nKey);
+          const label = key === 'general' && String(num) === '112' && t(i18nKey) === 'Disaster'
+            ? 'Emergency' : t(i18nKey);
 
           return (
             <a

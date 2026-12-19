@@ -4,7 +4,7 @@
  * Vitest covers it. Works in Node and the browser.
  */
 
-import { createCrashDetector, gForceOf } from './crashDetector.js';
+import { createCrashDetector, gForceOf, fixUsableForRule } from './crashDetector.js';
 import { base64ToFloats, distanceStepM, haversineM } from './tripMath.js';
 
 // Civil twilight: the sun this far below the horizon counts as night.
@@ -75,7 +75,7 @@ export function replayTrip(doc, overrides = {}) {
 
     // Native fixes carry a monotonic stamp; fall back to the GPS time.
     const ruleT = f.mt != null ? f.mt : f.t;
-    const accurate = f.accuracy == null || f.accuracy <= 50;
+    const accurate = fixUsableForRule(f);
     if (f.speed != null && accurate && (lastRuleT == null || ruleT > lastRuleT)) {
       lastRuleT = ruleT;
       const h = det.onGps(f.speed * 3.6, ruleT, e.at);

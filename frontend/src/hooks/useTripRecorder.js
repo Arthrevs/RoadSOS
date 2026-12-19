@@ -1,5 +1,6 @@
+import { watchGps } from '../utils/watchGps';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createCrashDetector, gForceOf } from '../utils/crashDetector';
+import { createCrashDetector, gForceOf, fixUsableForRule } from '../utils/crashDetector';
 import { base64ToFloats, distanceStepM } from '../utils/tripMath';
 import { NativeTripLogger, serviceOptions } from '../utils/nativeTripLogger';
 import { getEmergencyContacts, getMedicalId } from '../utils/medicalId';
@@ -10,9 +11,8 @@ const FLUSH_EVERY_MS = 10_000;
 // A pause longer than this between motion events means sensing stopped
 // (screen off, app switched, OS throttling) and that time was not covered.
 const SENSOR_GAP_MS = 2_000;
-// Fixes worse than this cannot inform speed or crash detection — the same
-// gate distance uses. Testing produced a fake 17 km/h at ±156 m.
-const MAX_RULE_ACCURACY_M = 50;
+// Maintain the exported pctFixesOver50m statistic independently of crash detection.
+const QUALITY_ACCURACY_M = 50;
 
 function median(values) {
   if (!values.length) return null;
@@ -28,7 +28,7 @@ function noteFix(stats, fix) {
   if (fix.accuracy != null) {
     // Bounded: accuracy values are only used for the quality summary.
     if (stats.accValues.length < 5_000) stats.accValues.push(fix.accuracy);
-    if (fix.accuracy > MAX_RULE_ACCURACY_M) stats.accOver50 += 1;
+    if (fix.accuracy > QUALITY_ACCURACY_M) stats.accOver50 += 1;
   }
 }
 
@@ -39,13 +39,8 @@ function noteFix(stats, fix) {
 function tripUsable(stats) {
   if (!stats || stats.fixCount === 0) return false;
   const med = median(stats.accValues);
-  if (med != null && med > MAX_RULE_ACCURACY_M) return false;
+  if (med != null && med > QUALITY_ACCURACY_M) return false;
   return stats.accOver50 / stats.fixCount <= 0.5;
-}
-
-function fixUsableForRule(fix) {
-  // Unknown accuracy is allowed (some fixes omit it); known-bad is not.
-  return fix.accuracy == null || fix.accuracy <= MAX_RULE_ACCURACY_M;
 }
 
 async function ensureMotionPermission() {
@@ -232,11 +227,12 @@ export function useTripRecorder() {
       recordTrigger(detectorRef.current.onAccel(g, t));
     };
 
-    const onFix = (pos) => {
+    const onFix = (pos, fresh) => {
       const { latitude, longitude, speed, accuracy } = pos.coords;
       const rx = Date.now();
       const fix = {
         t: pos.timestamp,
+        ruleEligible: fresh,
         rx,
         lat: latitude,
         lon: longitude,
@@ -246,7 +242,7 @@ export function useTripRecorder() {
       };
       statsRef.current.distanceM += distanceStepM(lastFixRef.current, fix);
       lastFixRef.current = fix;
-      bufRef.current.gps.push({ t: fix.t, rx, lat: fix.lat, lon: fix.lon, speed, accuracy });
+      bufRef.current.gps.push({ t: fix.t, ruleEligible: fix.ruleEligible, rx, lat: fix.lat, lon: fix.lon, speed, accuracy });
       noteFix(statsRef.current, fix);
       // No speed reading means no velocity check; a low-accuracy fix is too
       // noisy to decide whether someone crashed.
@@ -263,15 +259,10 @@ export function useTripRecorder() {
     const listeners = [];
     if (!NativeTripLogger) {
       window.addEventListener('devicemotion', onMotion);
-      const watchId = navigator.geolocation.watchPosition(
-        onFix,
-        () => {},
-        { enableHighAccuracy: true, timeout: 30_000, maximumAge: 0 },
-      );
-      listeners.push(
-        () => window.removeEventListener('devicemotion', onMotion),
-        () => navigator.geolocation.clearWatch(watchId),
-      );
+      const stopWatching = watchGps(onFix, err => {
+        if (err.code === 1) setError('GPS permission was denied. Trip detection is unavailable.');
+      }, { enableHighAccuracy: true, timeout: 30_000, maximumAge: 0 });
+      listeners.push(() => window.removeEventListener('devicemotion', onMotion), stopWatching);
     }
     // In the APK the service keeps sensing with the screen off, so the screen
     // lock is not needed there.
@@ -293,7 +284,7 @@ export function useTripRecorder() {
       const t = tripRef.current;
       const elapsedMs = nowT - t.startedAt;
       const lastFix = lastFixRef.current;
-      const speedTrusted = lastFix ? fixUsableForRule(lastFix) : false;
+      const speedTrusted = lastFix && fixUsableForRule(lastFix) && nowT - (lastFix.rx ?? lastFix.t) < 30_000;
       setLive({
         elapsedMs,
         km: s.distanceM / 1000,
@@ -337,7 +328,18 @@ export function useTripRecorder() {
     }
     if (NativeTripLogger && !serviceRunning) {
       try {
-        await NativeTripLogger.start(serviceOptions(saved, getEmergencyContacts(), getMedicalId().name));
+        if(saved.realAlerts){
+          const r=await NativeTripLogger.readiness();
+          if(!r.gps || !r.location || !r.motion || !r.notifications || !r.sms || !r.sim || !r.service || !getEmergencyContacts().length){
+            setError('Check protected trip permissions and contacts before resuming.');return;
+          }
+        }
+        const options = serviceOptions(saved, getEmergencyContacts(), getMedicalId().name);
+        if (saved.realAlerts && !options.alerts) {
+          setError('Restore an emergency contact before resuming with alerts.');
+          return;
+        }
+        await NativeTripLogger.start(options);
       } catch (e) {
         setError(e?.message || 'Could not restart background logging.');
         return;
@@ -375,7 +377,12 @@ export function useTripRecorder() {
     setError(null);
     if (NativeTripLogger) {
       try {
-        await NativeTripLogger.start(serviceOptions(meta, getEmergencyContacts(), getMedicalId().name));
+        const options = serviceOptions(meta, getEmergencyContacts(), getMedicalId().name);
+        if (meta.realAlerts && !options.alerts) {
+          setError('Save an emergency contact before enabling alerts.');
+          return;
+        }
+        await NativeTripLogger.start(options);
         const st = await NativeTripLogger.status().catch(() => null);
         if (st) setServiceAlerts(!!st.alerts);
       } catch (e) {
@@ -408,7 +415,13 @@ export function useTripRecorder() {
       triggerCount: 0,
       userAgent: navigator.userAgent,
     };
-    await saveTrip(newTrip);
+    try {
+      await saveTrip(newTrip);
+    } catch {
+      if (NativeTripLogger) await NativeTripLogger.stop().catch(() => {});
+      setError('Trip storage failed. Recording was not started.');
+      return;
+    }
     openSession(newTrip, 0);
   }, [openSession]);
 

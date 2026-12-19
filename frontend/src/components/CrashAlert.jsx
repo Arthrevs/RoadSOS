@@ -1,3 +1,4 @@
+import { L } from '../pilot';
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Bot, PhoneCall, Check, Ambulance, Shield, Phone, Copy, X, Navigation2 } from "lucide-react";
 import { useTranslation } from 'react-i18next';
@@ -28,7 +29,7 @@ const PHASE = {
   MANUAL     : 'manual',
 };
 
-export default function CrashAlert({ open, onConfirm, onCancel, numbers, location, landmark, countryCode, mapTheme }) {
+export default function CrashAlert({ open, preStopSpeed, onConfirm, onCancel, numbers, location, landmark, countryCode, mapTheme }) {
   const { t, i18n } = useTranslation();
   const [phase, setPhase]       = useState(PHASE.CHOOSING);
   const [seconds, setSeconds]   = useState(CHOOSE_SECONDS);
@@ -119,25 +120,24 @@ export default function CrashAlert({ open, onConfirm, onCancel, numbers, locatio
 
   function dispatchSos() {
     const links = buildSosLinks(location, landmark);
+    const channel = links ? chooseSosChannel({ nativeSmsReady: smsReadyRef.current, countryCode, demo: DEMO_MODE }) : null;
+    const receipt = {};
+    // The response panel also provides direct calling when no contacts are saved.
+    window.dispatchEvent(new CustomEvent('roadsos:sos-sent', {
+      detail: { isCrash: true, preStopSpeed, receipt, contacts: links?.contacts ?? [], channel, scenePhoto: scenePhotoRef.current },
+    }));
     if (!links) return;
-
-    const channel = chooseSosChannel({ nativeSmsReady: smsReadyRef.current, countryCode, demo: DEMO_MODE });
     if (channel === 'native_sms') {
       NativeSms.send({ numbers: sosNumbers(links), body: links.body })
         .then((res) => {
+          receipt.id = res?.id;
           if (res?.sent?.length) setSosSent({ channel, links, sentCount: res.sent.length });
           else openSosApp(links, chooseSosChannel({ nativeSmsReady: false, countryCode }));
         })
-        .catch(() => openSosApp(links, chooseSosChannel({ nativeSmsReady: false, countryCode })));
+        .catch(() => { receipt.failed=true; openSosApp(links, chooseSosChannel({ nativeSmsReady: false, countryCode })); });
     } else {
       openSosApp(links, channel);
     }
-    // Notify App to open DispatchScreen with scene photo (if captured)
-    try {
-      window.dispatchEvent(new CustomEvent('roadsos:sos-sent', {
-        detail: { isCrash: true, scenePhoto: scenePhotoRef.current },
-      }));
-    } catch {}
   }
 
   // ─── AUTOMATING phase ─────────────────────────────────────────────────
@@ -196,7 +196,7 @@ export default function CrashAlert({ open, onConfirm, onCancel, numbers, locatio
       return (
         <div className="crash-sos-sent">
           <div className="crash-sos-sent__header">
-            {'📱 '}{t('crash.sms_auto_sent', { sent: sentCount, total: links.contacts?.length })}
+            {'📱 '}{L('Delivery unconfirmed')}
           </div>
         </div>
       );
@@ -205,8 +205,8 @@ export default function CrashAlert({ open, onConfirm, onCancel, numbers, locatio
       <div className="crash-sos-sent">
         <div className="crash-sos-sent__header">
           {channel === 'wa'
-            ? `💬 WhatsApp SOS sent to ${contact0?.name}`
-            : `📱 SMS SOS sent to all ${links.contacts?.length} contacts`
+            ? `Check WhatsApp for ${contact0?.name}`
+            : `Check SMS for ${links.contacts?.length} contacts`
           }
         </div>
         <div className="crash-sos-sent__links">
@@ -351,8 +351,8 @@ export default function CrashAlert({ open, onConfirm, onCancel, numbers, locatio
 
             {/* Circular Timer */}
             <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '10px 0 24px' }}>
-              <div style={{ 
-                width: 130, height: 130, borderRadius: '50%', 
+              <div style={{
+                width: 130, height: 130, borderRadius: '50%',
                 background: '#FEF2F2', border: '5px solid #DC2626',
                 display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
                 boxShadow: '0 0 20px rgba(220, 38, 38, 0.15)'
@@ -380,7 +380,7 @@ export default function CrashAlert({ open, onConfirm, onCancel, numbers, locatio
 
             {/* Big Cancel Button */}
             <div style={{ padding: '0 20px 24px' }}>
-              <button 
+              <button
                 onClick={handleCancelAuto}
                 style={{
                   width: '100%', height: 52, borderRadius: 12,

@@ -1,3 +1,11 @@
+// Match TripGps in the Android background service. Distance statistics
+// still use their own 50 m threshold and raw exports retain every fix.
+export const MAX_RULE_ACCURACY_M = 25;
+export function fixUsableForRule(fix) {
+  return fix.ruleEligible !== false && Number.isFinite(fix.accuracy) &&
+    fix.accuracy >= 0 && fix.accuracy <= MAX_RULE_ACCURACY_M;
+}
+
 /**
  * Pure crash detector: the same two-signal logic as useLocation.js, with no
  * React or browser dependencies, so the trip logger and the offline replay
