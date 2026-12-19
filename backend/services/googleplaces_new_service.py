@@ -23,6 +23,7 @@ from unidecode import unidecode
 
 from services.cache import google_cache, location_key
 from services.geo_utils import haversine
+from services.health_service import record_google_result
 from services.phone_utils import is_dialable, normalize_phone
 
 logger = logging.getLogger(__name__)
@@ -253,12 +254,14 @@ async def _post_json(
         )
     except httpx.HTTPError as exc:
         logger.warning("Google Places request failed: %s", exc)
+        record_google_result(None, "NETWORK_ERROR")
         return {}
 
     try:
         data = resp.json()
     except ValueError:
         logger.warning("Google Places returned non-JSON (HTTP %s)", resp.status_code)
+        record_google_result(resp.status_code, "NON_JSON")
         return {}
 
     if resp.status_code >= 400 or isinstance(data.get("error"), dict):
@@ -271,7 +274,11 @@ async def _post_json(
             status,
             str(detail)[:240],
         )
+        details = error.get("details") or []
+        reason = next((d["reason"] for d in details if isinstance(d, dict) and "reason" in d), None)
+        record_google_result(resp.status_code, status, reason)
         return {}
+    record_google_result(None)
     return data
 
 
