@@ -1,11 +1,11 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { Send, ChevronRight, Info, Check, Copy, Link, Loader2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getEmergencyContacts, buildSosSmsBody } from '../utils/medicalId';
 import { encodePlusCode } from '../utils/plusCodes';
 import { isWaCountry } from '../utils/sosDispatch';
 import { triggerSOSAlert } from '../utils/sosAlert';
-import { createTrackingSession } from '../utils/trackingSession';
+import { createTrackingSession, updateTrackingSession } from '../utils/trackingSession';
 import i18n from '../i18n/index.js';
 
 function cleanPhone(raw) {
@@ -22,6 +22,9 @@ function smsUrl(phones, body) {
     .map(cleanPhone).filter(Boolean).join(',');
   return `sms:${nums}?body=${encodeURIComponent(body)}`;
 }
+
+const TRACK_PUSH_MS = 15_000;
+const TRACK_FOR_MS = 2 * 60 * 60_000;
 
 export default function SOSButton({ location, landmark, countryCode, onFirstTap, openMedical }) {
   const { t } = useTranslation();
@@ -76,6 +79,28 @@ export default function SOSButton({ location, landmark, countryCode, onFirstTap,
     };
   }, [hasLocation, location?.lat, location?.lon, landmark, phonesKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Whoever holds the tracking link sees where the phone is now, not only
+  // where it was when SOS was tapped.
+  const positionRef = useRef(null);
+  positionRef.current = { location, landmark };
+  useEffect(() => {
+    if (!trackingUrl) return undefined;
+    const openedAt = Date.now();
+    let sent = positionRef.current.location;
+    const push = () => {
+      const { location: at, landmark: near } = positionRef.current;
+      // The tracking page shows the age of the last push and the link lives
+      // from it, so only a real new GPS position is sent, for two hours.
+      if (Date.now() - openedAt > TRACK_FOR_MS) return;
+      if (at?.source !== 'gps' && at?.source !== 'gps_low') return;
+      if (at.lat === sent?.lat && at.lon === sent?.lon) return;
+      sent = at;
+      updateTrackingSession(trackingUrl, at, near);
+    };
+    const timer = setInterval(push, TRACK_PUSH_MS);
+    return () => clearInterval(timer);
+  }, [trackingUrl]);
+
   // ── Primary SOS tap ───────────────────────────────────────────────────────
   // CRITICAL: `window.open` must fire SYNCHRONOUSLY inside the click handler.
   // Browsers strip the "user gesture" flag after any `await`, so a popup opened
@@ -90,11 +115,9 @@ export default function SOSButton({ location, landmark, countryCode, onFirstTap,
     let dispatchWindow = null;
     if (preferWA && hasContacts) {
       dispatchWindow = window.open(primaryWaUrl, '_blank');
-    } else if (!preferWA && contacts.length > 1) {
-      // Multi-contact SMS — single SMS app navigation reaches all contacts
+    } else if (!preferWA && hasContacts) {
+      // A single SMS app navigation reaches every contact
       window.location.href = allSmsUrl;
-    } else if (hasContacts) {
-      dispatchWindow = window.open(primaryWaUrl, '_blank');
     } else {
       // No medical ID contacts — fire WhatsApp share dialog (no recipient)
       dispatchWindow = window.open(primaryWaUrl, '_blank');
@@ -133,7 +156,7 @@ export default function SOSButton({ location, landmark, countryCode, onFirstTap,
     // ⑤ Notify the app that SOS was sent (opens DispatchScreen with scene photo)
     try {
       window.dispatchEvent(new CustomEvent('roadsos:sos-sent', {
-        detail: { location, landmark, countryCode, contacts, scenePhoto, channel: !preferWA && contacts.length > 1 ? 'sms' : 'wa' },
+        detail: { location, landmark, countryCode, contacts, scenePhoto, channel: !preferWA && hasContacts ? 'sms' : 'wa' },
       }));
     } catch {}
   };

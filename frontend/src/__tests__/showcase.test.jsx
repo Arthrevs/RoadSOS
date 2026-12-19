@@ -11,6 +11,7 @@ vi.mock('../hooks/useLocation', () => ({}));
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key, fallback) => typeof fallback === 'string' ? fallback : key }),
+  initReactI18next: { type: '3rdParty', init() {} },
 }));
 
 const services = [

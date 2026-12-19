@@ -3,6 +3,7 @@ import { NativeSms } from '../utils/nativeSms';
 import React, { useEffect, useState } from 'react';
 import { Ambulance, Battery, ClipboardList, Cross, Gauge, Navigation, MapPin, Phone, Plus, Shield, Truck, User, X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { buildSosLinks } from '../utils/sosDispatch';
 import { guardedTelDial } from '../utils/demoMode';
 import { getEmergencyNumbers } from '../utils/emergencyNumbers';
 import { orderHospitalsByCapability } from '../utils/hospitalCapability';
@@ -133,6 +134,9 @@ export default function DispatchScreen({ open, onClose, location, landmark, cont
   const calls = choices.filter((item, index) => item.number && item.number !== general.number &&
     choices.findIndex(other => other.number === item.number) === index);
   const closeLabel = t('dispatch.close', 'Close');
+  // A popup opened by an automatic alert can be blocked, so every saved
+  // contact also gets a link that sends the same message by hand.
+  const links = recipients.length ? buildSosLinks(location, landmark, recipients) : null;
 
   return (
     <div className="dispatch-overlay rr-screen" role="dialog" aria-modal="true" aria-label={title}>
@@ -194,6 +198,9 @@ export default function DispatchScreen({ open, onClose, location, landmark, cont
             <div className="rr-person" key={index}>
               <User size={17}/><strong>{contact.name || contact.phone}</strong>
               <span>{contactStatus(index)}</span>
+              {links?.perContact[index] && (channel === 'wa'
+                ? <a href={links.perContact[index].waHref} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+                : <a href={links.perContact[index].smsHref}>SMS</a>)}
             </div>
           ))}
           <p className="rr-note">

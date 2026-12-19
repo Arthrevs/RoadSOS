@@ -420,5 +420,6 @@ body:has(.rs-sim[open]){overflow:hidden}
 #app .rr-circle .rr-action{font-size:13px}
 #app .rr-person{display:flex;align-items:center;gap:8px;min-height:38px;font-size:14px;overflow-wrap:anywhere}
 #app .rr-person span{margin-inline-start:auto;font-size:12px;color:var(--rs-dim)}
+#app .rr-person a{font-size:13px;font-weight:600;color:inherit;min-height:38px;display:inline-flex;align-items:center}
 #app .rr-note{font-size:13px;line-height:1.4;color:var(--rs-dim);margin:6px 0 12px}
 #app .rr-finish{width:100%;min-height:46px;background:var(--rs-surface);border:1px solid var(--rs-stroke);border-radius:10px;color:inherit;font-size:15px;font-weight:650}

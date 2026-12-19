@@ -56,9 +56,8 @@ export function cleanPhone(raw) {
  * @param {string} [landmark]
  * @returns {{ contacts, body, perContact, groupSmsHref } | null}
  */
-export function buildSosLinks(location, landmark) {
+export function buildSosLinks(location, landmark, contacts = getEmergencyContacts()) {
   if (location?.lat == null || location?.lon == null) return null;
-  const contacts = getEmergencyContacts();
   if (contacts.length === 0) return null;
 
   const plusCode = encodePlusCode(location.lat, location.lon);

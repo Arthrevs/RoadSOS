@@ -13,8 +13,8 @@ const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/^\uFEFF/, '')
 const PRIORITY_ORDERS = {
   injuredBlocking:    ['ambulance', 'hospital', 'police', 'towing', 'repair', 'tyre', 'showroom'],
   injuredNoBlock:     ['ambulance', 'hospital', 'police', 'repair', 'towing', 'tyre', 'showroom'],
-  blockingNoInjury:   ['police', 'towing', 'ambulance', 'hospital', 'repair', 'tyre', 'showroom'],
-  noInjuryNoBlock:    ['repair', 'tyre', 'police', 'towing', 'hospital', 'ambulance', 'showroom'],
+  blockingNoInjury:   ['police', 'towing', 'repair', 'tyre', 'hospital', 'ambulance', 'showroom'],
+  noInjuryNoBlock:    ['repair', 'tyre', 'showroom', 'police', 'towing', 'hospital', 'ambulance'],
 };
 
 const PRIORITY_REASONS = {
