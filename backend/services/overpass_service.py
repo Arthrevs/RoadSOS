@@ -152,7 +152,7 @@ def parse_element(
 
     is_open = parse_is_open(tags.get("opening_hours"))
 
-    return {
+    contact = {
         "id": f"osm_{element['id']}",
         "name": name,
         "category": category,
@@ -164,6 +164,10 @@ def parse_element(
         "isOpen": is_open,
         "aiReason": None,
     }
+    # Read and removed by care_filter before the response is sent.
+    if "hospital" in (tags.get("amenity"), tags.get("healthcare")):
+        contact["_hospital_tag"] = True
+    return contact
 
 
 def _dedupe_by_name(items: list[dict]) -> list[dict]:

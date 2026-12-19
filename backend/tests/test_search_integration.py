@@ -106,7 +106,7 @@ def patched_upstreams(
 
 def _contact(name, category, phone=None, distance=1.0, source="OpenStreetMap"):
     """Helper to build a contact dict matching the orchestrator's shape."""
-    return {
+    contact = {
         "id": f"node/{abs(hash(name)) % 10_000_000}",
         "name": name,
         "category": category,
@@ -117,6 +117,10 @@ def _contact(name, category, phone=None, distance=1.0, source="OpenStreetMap"):
         "source": source,
         "isOpen": None,
     }
+    # Stands for a place the map data itself tags as a hospital.
+    if category == "hospital":
+        contact["_hospital_tag"] = True
+    return contact
 
 
 # ─── 1. Reliability — every upstream down still returns 200 ───────────────
@@ -316,3 +320,13 @@ class TestSourceProvenance:
             r = client.get("/search?lat=52.52&lon=13.41")
         assert r.json()["country_code"] == "DE"
         assert r.json()["landmark"] == "Hauptbahnhof, Berlin"
+
+
+def test_junk_hospital_listings_never_reach_the_response(client):
+    junk = _contact("Accounts section", "hospital", phone="+91 80 1111 1111")
+    del junk["_hospital_tag"]
+    real = _contact("City Hospital", "hospital", phone="+91 80 1111 1111", distance=2.0)
+    with patched_upstreams(google_contacts=[junk], overpass_contacts=[real]):
+        body = client.get("/search?lat=12.97&lon=77.59").json()
+    assert [c["name"] for c in body["contacts"]] == ["City Hospital"]
+    assert "_hospital_tag" not in body["contacts"][0]
