@@ -3,6 +3,7 @@ import { L } from '../pilot';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTripRecorder } from '../hooks/useTripRecorder';
 import { useBackHandler } from '../hooks/useBackHandler';
+import { minimizeApp } from '../utils/androidBack';
 import { deleteTrip, exportTrip, listTrips } from '../utils/tripStore';
 import { summarizeTrips, MIN_KM_FOR_RATE } from '../utils/tripMath';
 import { saveExport } from '../utils/tripExport';
@@ -364,6 +365,9 @@ function TripList({ trips, onRefresh, onResume, onFinish }) {
 
 export default function TripLogger({ modeButton }) {
   const { trip, live, screenAwake, error, serviceAlerts, start, stop, mark, resume, finishSaved } = useTripRecorder();
+  // Leaving this screen detaches it from the running trip, which then shows as
+  // interrupted. Back puts the app in the background instead.
+  useBackHandler(!!trip, minimizeApp);
   const [trips, setTrips] = useState([]);
 
   const refresh = useCallback(() => {

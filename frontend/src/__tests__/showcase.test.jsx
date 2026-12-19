@@ -90,3 +90,14 @@ it('keeps manual location SOS free of crash-only fields', () => {
   expect(html).not.toMatch(/Speed before stop|Elapsed|No message sent/);
   expect(html).toContain('Your circle');
 });
+
+it('never offers a hospital checked as unable to treat ahead of one that can', () => {
+  const html = renderToStaticMarkup(
+    <DispatchScreen open isCrash countryCode="IN" contacts={[
+      { category: 'hospital', name: 'Near Clinic', phone: '5550111', distance: 1, capability: { status: 'cannot_treat' } },
+      { category: 'hospital', name: 'Trauma Centre', phone: '5550122', distance: 9, capability: { status: 'can_treat' } },
+    ]}/>
+  );
+  expect(html).toContain('Trauma Centre');
+  expect(html).not.toContain('Near Clinic');
+});

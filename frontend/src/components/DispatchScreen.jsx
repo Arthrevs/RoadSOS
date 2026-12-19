@@ -5,6 +5,7 @@ import { Ambulance, Battery, ClipboardList, Cross, Gauge, Navigation, MapPin, Ph
 import { useTranslation } from 'react-i18next';
 import { guardedTelDial } from '../utils/demoMode';
 import { getEmergencyNumbers } from '../utils/emergencyNumbers';
+import { orderHospitalsByCapability } from '../utils/hospitalCapability';
 
 
 function Detail({ icon: Icon, label, children, note }) {
@@ -112,9 +113,8 @@ export default function DispatchScreen({ open, onClose, location, landmark, cont
   const policeFirst = priority && !injured;
   const title = priority ? (injured ? L('Ambulance first') : L('Police and towing first'))
     : isCrash ? L('Crash alert') : L('Location SOS');
-  const hospital = contacts.filter(c => c.category === 'hospital').sort(
-    (a, b) => (a.distance ?? Infinity) - (b.distance ?? Infinity)
-  )[0];
+  // Nearest, but one checked as able to treat comes before one that cannot.
+  const hospital = orderHospitalsByCapability(contacts.filter(c => c.category === 'hospital'))[0];
   const distance = Number.isFinite(hospital?.distance) ? hospital.distance.toFixed(1) + ' km' : '';
   const towing = policeFirst && contacts.find(c => c.category === 'towing' && c.phone);
   const speed = request?.preStopSpeed;

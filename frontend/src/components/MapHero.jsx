@@ -13,6 +13,7 @@ import { subscribeBackendStatus } from '../utils/backendWarmup';
 import { setManualLocation, refreshGpsLocation } from '../hooks/useLocation';
 import { prefetchArea } from '../utils/routeCache';
 import { fetchDrivingRoute } from '../utils/routing';
+import { orderHospitalsByCapability } from '../utils/hospitalCapability';
 function MiniContact({ contact }) {
   const { t } = useTranslation();
   const [copied, setCopied] = useState(false);
@@ -120,8 +121,9 @@ export default function MapHero({
 
   const dockContacts = [];
   if (contacts && Array.isArray(contacts)) {
+    const nearestFirst = orderHospitalsByCapability([...contacts].sort((a,b)=>(a.distance??Infinity)-(b.distance??Infinity)));
     for (const match of dockMatches) {
-      for (const c of [...contacts].sort((a,b)=>(a.distance??Infinity)-(b.distance??Infinity))) {
+      for (const c of nearestFirst) {
         if (!c?.phone && !(match[0]==='hospital' && Number.isFinite(c?.lat) && Number.isFinite(c?.lon))) continue;
         const cat = (c.category || '').toLowerCase();
         if (match.includes(cat)) {

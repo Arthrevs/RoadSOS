@@ -6,7 +6,7 @@ import { useNetwork } from './hooks/useNetwork';
 import { searchNearby } from './utils/overpass';
 import { useBackHandler } from './hooks/useBackHandler';
 import { hasContacts, withServerPlace } from './utils/searchFallback';
-import { useServiceSearch } from './hooks/useServiceSearch';
+import { useRetryWhenReady, useServiceSearch } from './hooks/useServiceSearch';
 import { ruleBasedTriage, triageContacts } from './utils/googlePlaces';
 import { annotateContacts, orderHospitalsByCapability } from './utils/hospitalCapability';
 import { saveSearchResult, loadSearchResult, loadNearestCached } from './utils/offlineDB';
@@ -154,6 +154,7 @@ export default function App({ mapTheme = "dark", onToggleTheme }) {
   const [priority, setPriority] = useState(null);
   const triaged = !!priority;
   const [query, refreshServices] = useServiceSearch(activeLocation, searchLoading);
+  useRetryWhenReady(isOnline && !!searchData && !searchHasRealData, refreshServices);
 
   useEffect(() => {
     if (!query) return;
@@ -166,7 +167,7 @@ export default function App({ mapTheme = "dark", onToggleTheme }) {
     // 25 s — covers the parallelized backend's worst case (Overpass 5-10 s
     // expansion + concurrent Google phone enrichment 10-15 s) for sparse
     // rural areas like Jonai.  Dense urban searches still return in 2-5 s.
-    // Keep fallback results until a manual refresh or sufficient movement.
+    // Fallback results stay until the server wakes, a manual refresh or movement.
     const hardTimeout = setTimeout(() => controller.abort(), 25_000);
 
     (async () => {
