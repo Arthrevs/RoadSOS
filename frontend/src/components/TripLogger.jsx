@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTripRecorder } from '../hooks/useTripRecorder';
+import { useBackHandler } from '../hooks/useBackHandler';
 import { deleteTrip, exportTrip, listTrips } from '../utils/tripStore';
 import { summarizeTrips, MIN_KM_FOR_RATE } from '../utils/tripMath';
 import { saveExport } from '../utils/tripExport';
@@ -142,6 +143,7 @@ function SetupForm({ onStart, error }) {
 
 function LiveView({ trip, live, screenAwake, serviceAlerts, onMark, onStop }) {
   const [confirmStop, setConfirmStop] = useState(false);
+  useBackHandler(confirmStop, () => setConfirmStop(false));
   const triggers = live?.triggers || [];
   const alerts = triggers.filter((h) => h.kind !== 'candidate');
   const candidates = triggers.length - alerts.length;

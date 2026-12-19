@@ -4,6 +4,7 @@ import { WifiOff } from 'lucide-react';
 import { useLocation } from './hooks/useLocation';
 import { useNetwork } from './hooks/useNetwork';
 import { searchNearby } from './utils/overpass';
+import { useBackHandler } from './hooks/useBackHandler';
 import { hasContacts, withServerPlace } from './utils/searchFallback';
 import { triageContacts } from './utils/googlePlaces';
 import { annotateContacts, orderHospitalsByCapability } from './utils/hospitalCapability';
@@ -315,6 +316,23 @@ export default function App() {
 
   // GPS lost detection — use cached location flag when no live GPS
   const gpsLost = activeLocation?.lat == null && !!gpsError;
+
+  // Android Back closes whatever is on top instead of leaving the app.
+  useBackHandler(medicalOpen, () => {
+    markOnboarded();
+    setMedicalOpen(false);
+    setMedicalIdCompletion(getMedicalIdCompletion());
+  });
+  useBackHandler(tutorialStep > 0, () => {
+    setTutorialStep(0);
+    if (isFirstLaunch()) setMedicalOpen(true);
+  });
+  useBackHandler(routePlannerOpen, () => setRoutePlannerOpen(false));
+  useBackHandler(triageOpen, () => setTriageOpen(false));
+  useBackHandler(dispatchOpen, () => { setDispatchOpen(false); setScenePhoto(null); });
+  useBackHandler(langPickerOpen && hasUserChosenLanguage(), () => setLangPickerOpen(false));
+  // A crash countdown must not be dismissed by a stray Back press in a pocket.
+  useBackHandler(crashOpen, () => {});
 
   // Disable background scroll when any full-screen dialog/modal is open
   const isAnyDialogOpen = langPickerOpen || tutorialStep > 0 || medicalOpen || routePlannerOpen || crashOpen || triageOpen || dispatchOpen;

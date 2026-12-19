@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useCallback, useRef } from 'react';
 import { Hospital, Shield, Ambulance, Truck, Car, PhoneCall, Siren, WifiOff, Map, AlertTriangle, Zap, Cog, Loader2, RotateCw, MapPin, Globe, Activity, Moon, Sun, X, Crosshair, ExternalLink, Info, ChevronDown, DownloadCloud } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { useBackHandler } from '../hooks/useBackHandler';
 import RealMap from './RealMap';
 import SOSButton from './SOSButton';
 import ManualLocationModal from './ManualLocationModal';
@@ -237,6 +238,10 @@ export default function MapHero({
     routeAbortRef.current = null;
     setRoute(null);
   }, []);
+
+  useBackHandler(!!route, clearRoute);
+  useBackHandler(sidebarOpen, () => setSidebarOpen(false));
+  useBackHandler(manualLocationOpen, () => setManualLocationOpen(false));
 
   // Observer to hide the down arrow when the first contact card is visible
   useEffect(() => {
