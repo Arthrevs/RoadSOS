@@ -1,7 +1,7 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import ContactCard from './ContactCard';
-import { ChevronUp } from 'lucide-react';
+import { ChevronUp, Clock, Info, AlertTriangle } from 'lucide-react';
 import { CATS } from '../constants';
 
 // Map filter chip keys to i18n keys. "All" + "Puncture" are filter-only;
@@ -17,7 +17,7 @@ const FILTER_I18N = {
   Puncture: 'filters.puncture',
 };
 
-export default function ContactList({ contacts, loading, error, cachedAt, cat, setCat }) {
+export default function ContactList({ directorySource, contacts, loading, error, cachedAt, cat, setCat }) {
   const { t } = useTranslation();
 
   // Memoize filtered contacts based on the selected category
@@ -38,7 +38,7 @@ export default function ContactList({ contacts, loading, error, cachedAt, cat, s
       setShowTakeUp(false);
       return;
     }
-    
+
     // 25% threshold, e.g., 19 * 0.25 = 4.75 -> 5th card -> index 4
     let thresholdIndex = Math.ceil(filtered.length * 0.25) - 1;
 
@@ -79,7 +79,7 @@ export default function ContactList({ contacts, loading, error, cachedAt, cat, s
   if (error && (!contacts || contacts.length === 0)) {
     return (
       <div className="loading-box" role="alert">
-        <div style={{ fontSize: 24, marginBottom: 8 }}>⚠️</div>
+        <div style={{ fontSize: 24, marginBottom: 8 }}><AlertTriangle size={24}/></div>
         <div style={{ fontWeight: 500, color: '#FFFFFF' }}>{t('loading.error')}</div>
         <div style={{ fontSize: 11, marginTop: 4 }}>{error}</div>
       </div>
@@ -104,13 +104,13 @@ export default function ContactList({ contacts, loading, error, cachedAt, cat, s
 
       {error && (
         <div className="cached-note" role="alert" style={{ background: 'rgba(245, 158, 11, 0.12)', borderColor: 'rgba(245, 158, 11, 0.4)', color: '#fbbf24' }}>
-          ⚠️ {error}
+          <Info size={16}/> {error}
         </div>
       )}
 
       {cachedAt && (
         <div className="cached-note">
-          ⏱ {t('list.cached_results', { date: cachedAt })}
+          <Clock size={16}/> {t('list.cached_results', { date: cachedAt })}
         </div>
       )}
 
@@ -124,7 +124,7 @@ export default function ContactList({ contacts, loading, error, cachedAt, cat, s
           filtered.map((c, idx) => (
             <ContactCard
               key={c.id || `contact-${idx}`}
-              contact={c}
+              contact={c} directorySource={directorySource}
               isLast={idx === filtered.length - 1}
             />
           ))

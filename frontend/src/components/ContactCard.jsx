@@ -1,17 +1,8 @@
+import { L } from '../pilot';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { Hospital, Shield, Ambulance, Truck, Wrench, Cog, Car, PhoneCall, Phone, Navigation, Zap } from 'lucide-react';
+import { Phone, Navigation } from 'lucide-react';
 import { guardedTelDial } from '../utils/demoMode';
-
-const CATEGORY_CONFIG = {
-  hospital:  { Icon: Hospital,  dot: '#DC2626' },
-  police:    { Icon: Shield,    dot: '#1D4ED8' },
-  ambulance: { Icon: Ambulance, dot: '#DC2626' },
-  towing:    { Icon: Truck,     dot: '#0F766E' },
-  repair:    { Icon: Wrench,    dot: '#0F766E' },
-  tyre:      { Icon: Cog,       dot: '#6366F1' },
-  showroom:  { Icon: Car,       dot: '#10B981' },
-};
 
 const CAPABILITY_STYLE = {
   can_treat: { color: '#15803D', key: 'card.can_treat', text: 'Can treat serious injury' },
@@ -35,7 +26,7 @@ function CapabilityBadge({ capability, t }) {
   );
 }
 
-export default function ContactCard({ contact, isLast, variant }) {
+export default function ContactCard({ contact, directorySource }) {
   const { t } = useTranslation();
   const { name, category, distance, phone, isOpen, aiReason, lat, lon, capability } = contact;
 
@@ -47,121 +38,40 @@ export default function ContactCard({ contact, isLast, variant }) {
     : null;
 
   const cat = (category || 'repair').toLowerCase();
-  const config = CATEGORY_CONFIG[cat] || CATEGORY_CONFIG.repair;
-  const { Icon, dot } = config;
 
   const kmValue = typeof distance === 'number' ? distance.toFixed(1) : '—';
-
-  // Determine status for left border color (green=reachable, amber=open but far, slate=closed)
-  let statusAttr = 'reachable';
-  if (isOpen === false) statusAttr = 'closed';
-  else if (typeof distance === 'number' && distance >= 4) statusAttr = 'far';
-
-  if (variant === 'popup') {
-    let catClass = 'cat-neutral';
-    if (cat === 'hospital' || cat === 'ambulance') catClass = 'cat-medical';
-    else if (cat === 'police') catClass = 'cat-police';
-    else if (cat === 'fire') catClass = 'cat-fire';
-
-    return (
-      <div className={`rs-popup-card-v2 ${catClass}`}>
-        <div className="card-name">{name}</div>
-        <div className="card-rule"></div>
-        <div className="card-actions">
-          {callHref && (
-            <>
-              <button 
-                className="ic-btn btn-call" 
-                title="Call"
-                onClick={(e) => guardedTelDial(e, phoneClean, name)}
-              >
-                <svg className="rs-popup-svg" viewBox="0 0 24 24" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 1.27h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.91a16 16 0 0 0 6.06 6.06l.91-.91a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7a2 2 0 0 1 1.72 2.01z"/></svg>
-              </button>
-              <div className="ic-sep"></div>
-            </>
-          )}
-          
-          <button 
-            className="ic-btn" 
-            title="Directions"
-            onClick={() => {
-              if (mapsHref) window.open(mapsHref, '_blank');
-            }}
-          >
-            <svg className="rs-popup-svg" viewBox="0 0 24 24" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="cc-card">
-      <div className="cc-row-top">
-        <div className="cc-dist-block">
-          <span className="cc-dist-num">{kmValue}</span>
-          <span className="cc-dist-unit">{t('card.km', 'KM')}</span>
+    <article className="rs-entry">
+      <div className="rs-entry-body">
+        <div className="rs-entry-name">{name}</div>
+        <div className="rs-entry-meta">
+          <strong>{kmValue} {t('card.km', 'km')}</strong>
+          <span>{t(`category.${cat === 'tyre' ? 'puncture' : cat}`, cat)}</span>
+          <span className={isOpen === false ? 'rs-shut' : ''}>
+            {t(isOpen === true ? 'card.open' : isOpen === false ? 'card.closed' : 'card.unknown_status')}
+          </span>
         </div>
-        {mapsHref ? (
-          <a href={mapsHref} className="cc-dir-btn" target="_blank" rel="noopener noreferrer" aria-label={`Open directions to ${name} in Google Maps`}>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <polygon points="3 11 22 2 13 21 11 13 3 11"/>
-            </svg>
-            {t('actions.directions')}
-          </a>
-        ) : (
-          <div className="cc-dir-btn" style={{ opacity: 0.5, cursor: 'not-allowed' }}>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <polygon points="3 11 22 2 13 21 11 13 3 11"/>
-            </svg>
-            {t('actions.directions')}
-          </div>
-        )}
+        {capability && <CapabilityBadge capability={capability} t={t}/>}
+        {cat === 'hospital' && <details className="pilot-info">
+          <summary>{L("Hospital details")}</summary>
+          {/^(jonai (community health centre|chc)|dhemaji civil hospital|silapathar model hospital)$/i.test(name.trim()) &&
+            <a href="https://dhemaji.assam.gov.in/as/node/931" target="_blank" rel="noopener noreferrer">Dhemaji · Assam Health &amp; Family Welfare ↗</a>}
+          <p>{L(directorySource || "Nearby search")} · {contact.source || L("Source unknown")}</p>
+          <p>{phoneClean ? (contact.phone_verified === true && contact.phone_verified_on ? L("Verified")+ " · "+contact.phone_verified_on : L("Phone unverified")) : t("actions.no_phone")}</p>
+          <p>{L("Emergency department unconfirmed")}</p>
+          {!capability && <p>{t("card.capability_unknown", "Treatment ability not confirmed")}</p>}
+          <p>{Number.isFinite(contact.duration_s) ? Math.ceil(contact.duration_s/60)+" min" : L("Tap a map marker for driving time")}</p>
+        </details>}
+        {aiReason && <div className="cc-reason">{aiReason}</div>}
+        {callHref ? (
+          <a className="rs-entry-tel" href={callHref} id={'call-btn-' + phoneClean}
+            onClick={e => guardedTelDial(e, phoneClean, name)}><Phone size={15}/>{phone}</a>
+        ) : <div className="rs-entry-missing">{t('actions.no_phone')}</div>}
       </div>
-
-      <div className="cc-row-mid">
-        <div className="cc-card-name">{name}</div>
-        <div className="cc-card-tags">
-          {isOpen === true && (
-            <div className="cc-tag-status"><div className="cc-tag-dot open"></div>{t('card.open')}</div>
-          )}
-          {isOpen === false && (
-            <div className="cc-tag-status"><div className="cc-tag-dot closed"></div>{t('card.closed')}</div>
-          )}
-          {isOpen === null && (
-            <div className="cc-tag-status">{t('card.unknown_status')}</div>
-          )}
-          
-          <div className="cc-tag-sep"></div>
-          <span className="cc-tag-type">{t(`category.${cat === 'tyre' ? 'puncture' : cat}`, cat)}</span>
-        </div>
-        {capability && <CapabilityBadge capability={capability} t={t} />}
-        {aiReason && (
-          <div className="cc-reason">
-            <Zap size={12} strokeWidth={2.2} aria-hidden="true" />
-            <span>{aiReason}</span>
-          </div>
-        )}
-      </div>
-
-      {callHref ? (
-        <a
-          href={callHref}
-          className="cc-call-btn"
-          id={`call-btn-${phoneClean}`}
-          aria-label={`Call ${name} at ${phone}`}
-          onClick={(e) => guardedTelDial(e, phoneClean, name)}
-        >
-          <div className="cc-phone-icon-wrap">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12a19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 3.6 1.27h3a2 2 0 0 1 2 1.72c.13.96.36 1.9.7 2.81a2 2 0 0 1-.45 2.11L7.91 8.91a16 16 0 0 0 6.06 6.06l.91-.91a2 2 0 0 1 2.11-.45c.91.34 1.85.57 2.81.7a2 2 0 0 1 1.72 2.01z"/>
-            </svg>
-          </div>
-          <span className="cc-phone-num">{phone}</span>
-        </a>
-      ) : (
-        <div className="cc-no-phone">{t('actions.no_phone')}</div>
-      )}
-    </div>
+      {mapsHref && <a className="rs-entry-dir" href={mapsHref} target="_blank" rel="noopener noreferrer"
+        aria-label={'Open directions to ' + name + ' in Google Maps'}>
+        <Navigation size={17}/>{t('actions.directions')}
+      </a>}
+    </article>
   );
 }

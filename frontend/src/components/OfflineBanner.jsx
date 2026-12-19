@@ -1,4 +1,5 @@
 import React from 'react';
+import { WifiOff } from 'lucide-react';
 import { useNetwork } from '../hooks/useNetwork';
 
 /**
@@ -39,7 +40,7 @@ export default function OfflineBanner({ usingBundled = false, usingMock = false 
 
   return (
     <div className="offline-banner" role="status" aria-live="polite">
-      <span className="offline-banner__icon">⚡</span>
+      <WifiOff size={16}/>
       <span className="offline-banner__text">{message}</span>
     </div>
   );

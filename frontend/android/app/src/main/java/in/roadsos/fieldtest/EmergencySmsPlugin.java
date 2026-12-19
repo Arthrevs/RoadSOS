@@ -51,6 +51,14 @@ public class EmergencySmsPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void receipts(PluginCall call) {
+        JSObject result=new JSObject();
+        result.put("id",SmsReceipt.direct.id);
+        result.put("states",SmsReceipt.direct.rows());
+        call.resolve(result);
+    }
+
+    @PluginMethod
     public void send(PluginCall call) {
         if (getPermissionState("sms") != PermissionState.GRANTED) {
             call.reject("SMS permission not granted");
@@ -68,19 +76,22 @@ public class EmergencySmsPlugin extends Plugin {
             : SmsManager.getDefault();
         ArrayList<String> parts = sms.divideMessage(body);
 
+        SmsReceipt.direct.reset(parts.size());
         JSONArray sent = new JSONArray();
         JSONArray failed = new JSONArray();
         for (int i = 0; i < numbers.length(); i++) {
             String number = numbers.optString(i, "");
             if (number.isEmpty()) continue;
             try {
-                sms.sendMultipartTextMessage(number, null, parts, null, null);
+                sms.sendMultipartTextMessage(number, null, parts, SmsReceipt.direct.intents(getContext(),number,false), SmsReceipt.direct.intents(getContext(),number,true));
                 sent.put(number);
             } catch (Exception e) {
+                SmsReceipt.direct.failed(number);
                 failed.put(number);
             }
         }
         JSObject out = new JSObject();
+        out.put("id", SmsReceipt.direct.id);
         out.put("sent", sent);
         out.put("failed", failed);
         call.resolve(out);

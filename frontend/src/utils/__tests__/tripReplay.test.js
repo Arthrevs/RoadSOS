@@ -114,3 +114,12 @@ describe('sampleTrack', () => {
     expect(sampleTrack(doc, 0.1)).toHaveLength(0);
   });
 });
+
+describe('crash GPS quality', () => {
+  it.each([[25, true, 1], [25.01, true, 0], [null, true, 0], [5, false, 0]])(
+    'checks accuracy %s and native eligibility %s', (accuracy, ruleEligible, count) => {
+      const doc = makeTrip({ speeds: [...cruise(10), 0], spikes: [{ atS: 9.9, g: 5 }] });
+      Object.assign(doc.chunks[0].gps.at(-1), { accuracy, ruleEligible });
+      expect(replayTrip(doc).alerts).toHaveLength(count);
+    });
+});

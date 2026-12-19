@@ -30,6 +30,34 @@ import org.json.JSONObject;
 public class TripLoggerPlugin extends Plugin {
 
     @PluginMethod
+    public void readiness(PluginCall call) {
+        android.content.Context c = getContext();
+        JSObject r = new JSObject();
+        android.location.LocationManager loc = c.getSystemService(android.location.LocationManager.class);
+        android.hardware.SensorManager sensors = c.getSystemService(android.hardware.SensorManager.class);
+        android.os.PowerManager power = c.getSystemService(android.os.PowerManager.class);
+        android.app.NotificationManager notices = c.getSystemService(android.app.NotificationManager.class);
+        r.put("gps", loc != null && loc.isProviderEnabled("gps"));
+        r.put("location", getPermissionState("location") == PermissionState.GRANTED);
+        r.put("motion", sensors != null && sensors.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER) != null);
+        r.put("sms", ContextCompat.checkSelfPermission(c, Manifest.permission.SEND_SMS) == 0);
+        android.telephony.TelephonyManager radio = c.getSystemService(android.telephony.TelephonyManager.class);
+        r.put("sim", radio != null && radio.isSmsCapable() && radio.getSimState() == android.telephony.TelephonyManager.SIM_STATE_READY);
+        r.put("notifications", notices != null && (Build.VERSION.SDK_INT < 24 || notices.areNotificationsEnabled()));
+        r.put("unrestricted", power != null && power.isIgnoringBatteryOptimizations(c.getPackageName()));
+        r.put("service", c.getPackageManager().resolveService(new Intent(c, TripService.class), 0) != null);
+        call.resolve(r);
+    }
+
+    @PluginMethod
+    public void prepare(PluginCall call) {
+        requestAllPermissions(call, "afterPrepare");
+    }
+
+    @PermissionCallback
+    private void afterPrepare(PluginCall call) { readiness(call); }
+
+    @PluginMethod
     public void start(PluginCall call) {
         if (getPermissionState("location") != PermissionState.GRANTED) {
             requestAllPermissions(call, "afterPermissions");
@@ -49,14 +77,24 @@ public class TripLoggerPlugin extends Plugin {
 
     private void startService(PluginCall call) {
         Intent intent = new Intent(getContext(), TripService.class);
-        // Real alerts are opt-in per trip; field-test trips leave them off.
-        intent.putExtra("alerts", Boolean.TRUE.equals(call.getBoolean("alerts", false)));
-        intent.putExtra("name", call.getString("name", ""));
+        if (TripService.get() != null) {
+            call.reject("A trip is already active. Resume or end it first.");
+            return;
+        }
         JSArray numbers = call.getArray("numbers", new JSArray());
         String[] list = new String[numbers.length()];
         for (int i = 0; i < numbers.length(); i++) list[i] = numbers.optString(i, "");
-        intent.putExtra("numbers", list);
-        ContextCompat.startForegroundService(getContext(), intent);
+        try {
+            ActiveTrip trip = new ActiveTrip(Boolean.TRUE.equals(call.getBoolean("alerts", false)),
+                list, call.getString("name", ""));
+            // Persist before Android can deliver or re-create the service.
+            ActiveTrip.save(getContext(), trip);
+            ContextCompat.startForegroundService(getContext(), intent);
+        } catch (Exception e) {
+            ActiveTrip.clear(getContext());
+            call.reject("Cannot start monitoring. Check permissions and emergency contacts.", e);
+            return;
+        }
         call.resolve();
     }
 
@@ -100,6 +138,8 @@ public class TripLoggerPlugin extends Plugin {
         } catch (Exception ignored) {
             // Stopping matters more than the last few seconds of data.
         }
+        // Explicit stop must win even if the process dies before onDestroy.
+        ActiveTrip.clear(getContext());
         getContext().stopService(new Intent(getContext(), TripService.class));
         try {
             call.resolve(last != null ? JSObject.fromJSONObject(last) : new JSObject());

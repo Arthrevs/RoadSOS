@@ -59,10 +59,10 @@ public class TripService extends Service implements SensorEventListener, Locatio
     static final String ACTION_CANCEL_ALERT = "in.roadsos.fieldtest.CANCEL_ALERT";
     // Time to pull the phone out and cancel before contacts are texted.
     static final long ALERT_COUNTDOWN_MS = 30_000;
-    // A fix older than this describes where the phone was, not where it is.
-    static final long MAX_FIX_AGE_MS = 2_000;
-    // Worse than this and the fix cannot decide whether someone crashed.
-    static final float MAX_RULE_ACCURACY_M = 50f;
+    private final TripGps gpsHealth = new TripGps();
+    private boolean motionRegistered;
+    private boolean lastLimited;
+    private boolean restored;
     // SMS result actions, so "sent" means the network accepted it.
     static final String ACTION_SMS_SENT = "in.roadsos.fieldtest.SMS_SENT";
     static final String ACTION_SMS_DELIVERED = "in.roadsos.fieldtest.SMS_DELIVERED";
@@ -94,10 +94,6 @@ public class TripService extends Service implements SensorEventListener, Locatio
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Runnable pendingSend = null;
     private JSONObject lastAlert = null;
-    // Monotonic stamp of the last fix the rule saw, so duplicates and
-    // out-of-order fixes cannot rewind the 2.5 s window.
-    private Long lastRuleMt = null;
-
     // SMS outcome tracking: one callback per contact for sent and delivered.
     private int smsTotal = 0;
     private int smsSentOk = 0;
@@ -112,74 +108,41 @@ public class TripService extends Service implements SensorEventListener, Locatio
     public void onCreate() {
         super.onCreate();
         instance = this;
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(ACTION_SMS_SENT);
-        filter.addAction(ACTION_SMS_DELIVERED);
-        try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                registerReceiver(smsReceiver, filter, Context.RECEIVER_NOT_EXPORTED);
-            } else {
-                registerReceiver(smsReceiver, filter);
-            }
-        } catch (Exception ignored) {
-            // Without callbacks we still send, but we never claim success.
-        }
     }
 
-    /**
-     * Turns Android's per-message callbacks into an honest alert state. Until
-     * the network answers, the state is "queued" and the UI says so.
-     */
-    private final BroadcastReceiver smsReceiver = new BroadcastReceiver() {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            String action = intent == null ? null : intent.getAction();
-            boolean ok = getResultCode() == Activity.RESULT_OK;
-            if (ACTION_SMS_SENT.equals(action)) {
-                if (ok) smsSentOk++;
-                else smsFailed++;
-                reportSmsProgress();
-            } else if (ACTION_SMS_DELIVERED.equals(action)) {
-                if (ok) smsDelivered++;
-                reportSmsProgress();
-            }
-        }
-    };
-
-    private void reportSmsProgress() {
-        if (smsSentOk + smsFailed < smsTotal) {
-            setAlertState("queued", smsSentOk);
-            return;
-        }
-        if (smsSentOk == 0) {
-            setAlertState("failed", 0);
-            updateAlertNotification("Could not send emergency SMS", "Call 112 now if you need help.");
-            return;
-        }
-        setAlertState(smsDelivered > 0 ? "delivered" : "sent", smsSentOk);
-        updateAlertNotification(
-            smsDelivered > 0 ? "Emergency SMS delivered" : "Emergency SMS accepted by the network",
-            smsFailed > 0
-                ? smsFailed + " message part(s) did not go through. Check the phone."
-                : "Your contacts are being reached.");
+    void reportSmsProgress() {
+        String state=SmsReceipt.trip.overall();
+        setAlertState(state,0);
+        String title="Emergency SMS: "+state;
+        String text="Check trip details. Receipt does not mean someone has read the alert.";
+        if ("failed".equals(state)) text="SMS failed. Use another way to call for help.";
+        if ("sent".equals(state)) text="Sent. Delivery is unconfirmed.";
+        if ("partial".equals(state)) text="Some parts or contacts are still unconfirmed or failed.";
+        updateAlertNotification(title,text);
     }
 
     @Override
     @SuppressLint("MissingPermission")
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent != null && ACTION_CANCEL_ALERT.equals(intent.getAction())) {
-            cancelAlert();
+        boolean cancelling = intent != null && ACTION_CANCEL_ALERT.equals(intent.getAction());
+        if (started) {
+            if (cancelling) cancelAlert();
             return START_STICKY;
         }
-        if (intent != null && intent.hasExtra("alerts")) {
-            alertsOn = intent.getBooleanExtra("alerts", false);
-            String[] numbers = intent.getStringArrayExtra("numbers");
-            alertNumbers = numbers != null ? numbers : new String[0];
-            String name = intent.getStringExtra("name");
-            riderName = name != null ? name : "";
+        restored = intent == null || cancelling;
+        try {
+            ActiveTrip trip = ActiveTrip.load(this);
+            alertsOn = trip.alerts;
+            alertNumbers = trip.numbers;
+            riderName = trip.name;
+            startInForeground();
+        } catch (Exception error) {
+            // Never guess the user's opt-in or start a silent record-only trip.
+            ActiveTrip.clear(this);
+            warnStopped();
+            stopSelf();
+            return START_NOT_STICKY;
         }
-        startInForeground();
-        if (started) return START_STICKY;
         started = true;
 
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
@@ -194,19 +157,81 @@ public class TripService extends Service implements SensorEventListener, Locatio
         Sensor accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
         if (accelerometer != null) {
             // ~60 Hz, close to what Chrome delivers to devicemotion.
-            sensorManager.registerListener(this, accelerometer, 16_667);
+            motionRegistered = sensorManager.registerListener(this, accelerometer, 16_667);
         }
 
         locationManager = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
-        try {
-            locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this, Looper.getMainLooper());
-        } catch (SecurityException | IllegalArgumentException ignored) {
-            // Without GPS the trip still records motion; the web layer shows 0 km.
-        }
+        gpsHealth.start(SystemClock.elapsedRealtime());
+        subscribeGps();
+        handler.postDelayed(gpsWatch, TripGps.STALL_MS);
+        refreshProtection();
+        handler.postDelayed(protectionWatch, 5000);
+        if (cancelling) updateAlertNotification("Alert interrupted", "Check your messages before relying on an alert.");
         return START_STICKY;
     }
 
-    private void startInForeground() {
+    private void warnStopped() {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(new NotificationChannel(CHANNEL_ID, "Trip logging", NotificationManager.IMPORTANCE_DEFAULT));
+        }
+        nm.notify(NOTIFICATION_ID + 2, new NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_warning)
+            .setContentTitle("Trip protection stopped")
+            .setContentText("Open RoadSOS and resume the trip. Alerts are not active.").build());
+    }
+
+    @SuppressLint("MissingPermission")
+    private void subscribeGps() {
+        try {
+            locationManager.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000, 0, this, Looper.getMainLooper());
+        } catch (SecurityException | IllegalArgumentException ignored) {
+            // Keep recording motion. The watchdog retries without triggering a directory request.
+        }
+    }
+
+    private void unsubscribeGps() {
+        if (locationManager == null) return;
+        try { locationManager.removeUpdates(this); } catch (SecurityException ignored) {}
+    }
+
+    private final Runnable gpsWatch = new Runnable() {
+        @Override public void run() {
+            if (!started) return;
+            long now = SystemClock.elapsedRealtime();
+            if (gpsHealth.retryDue(now)) {
+                unsubscribeGps();
+                subscribeGps();
+                refreshProtection();
+            }
+            handler.postDelayed(this, gpsHealth.delay(now));
+        }
+    };
+
+    private boolean limited() {
+        return !motionRegistered || !gpsHealth.usable(SystemClock.elapsedRealtime())
+            || ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED
+            || (alertsOn && (alertNumbers.length == 0
+            || ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED
+            || !androidx.core.app.NotificationManagerCompat.from(this).areNotificationsEnabled()));
+    }
+
+    private final Runnable protectionWatch = new Runnable() {
+        @Override public void run() {
+            if (!started) return;
+            refreshProtection();
+            handler.postDelayed(this, 5000);
+        }
+    };
+
+    private void refreshProtection() {
+        boolean limited = limited();
+        if (limited == lastLimited) return;
+        lastLimited = limited;
+        ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).notify(NOTIFICATION_ID, tripNotification());
+    }
+
+    private Notification tripNotification() {
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             NotificationChannel channel = new NotificationChannel(CHANNEL_ID, "Trip logging", NotificationManager.IMPORTANCE_LOW);
@@ -214,15 +239,21 @@ public class TripService extends Service implements SensorEventListener, Locatio
         }
         Intent open = new Intent(this, MainActivity.class);
         PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE);
-        Notification notification = new NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle(alertsOn ? "RoadSOS is watching this trip" : "RoadSOS is logging this trip")
-            .setContentText(alertsOn
-                ? "Real alerts on: a sudden stop texts your contacts unless you cancel."
+        return new NotificationCompat.Builder(this, CHANNEL_ID)
+            .setOnlyAlertOnce(true)
+            .setContentTitle(alertsOn && lastLimited ? "Trip protection limited" : alertsOn ? "RoadSOS is watching this trip" : "RoadSOS is logging this trip")
+            .setContentText(alertsOn && lastLimited ? "Check GPS, motion and permissions. Alerts may be unavailable." : alertsOn
+                ? "Possible crash alerts enabled. Cancel within 30 seconds to prevent SMS."
                 : "Record only. No alerts are sent.")
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
             .setOngoing(true)
             .setContentIntent(pi)
             .build();
+    }
+
+    private void startInForeground() {
+        lastLimited = true;
+        Notification notification = tripNotification();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION);
         } else {
@@ -269,10 +300,16 @@ public class TripService extends Service implements SensorEventListener, Locatio
         if (location == null) return;
         // Monotonic stamp: immune to the wall clock being corrected mid-trip.
         long mono = location.getElapsedRealtimeNanos() / 1_000_000L;
+        long received = SystemClock.elapsedRealtime();
+        boolean usable = gpsHealth.accept(mono, received,
+            location.hasAccuracy() ? location.getAccuracy() : Float.NaN,
+            location.hasSpeed() ? location.getSpeed() : Float.NaN);
+        if (usable && lastLimited) refreshProtection();
         try {
             JSONObject fix = new JSONObject();
             fix.put("t", location.getTime());
             fix.put("mt", mono);
+            fix.put("ruleEligible", usable);
             fix.put("rx", System.currentTimeMillis());
             fix.put("lat", location.getLatitude());
             fix.put("lon", location.getLongitude());
@@ -286,15 +323,8 @@ public class TripService extends Service implements SensorEventListener, Locatio
             // A malformed fix is skipped rather than stopping the trip.
         }
 
-        // The rule only sees fixes good enough to describe motion.
-        if (!location.hasSpeed()) return;
-        if (location.hasAccuracy() && location.getAccuracy() > MAX_RULE_ACCURACY_M) return;
-        long age = SystemClock.elapsedRealtime() - mono;
-        if (age > MAX_FIX_AGE_MS) return; // stale or cached fix
-        if (lastRuleMt != null && mono <= lastRuleMt) return; // duplicate / out of order
-        lastRuleMt = mono;
-
-        CrashRule.Hit hit = rule.onGps(location.getSpeed() * 3.6, mono, SystemClock.elapsedRealtime());
+        if (!usable) return;
+        CrashRule.Hit hit = rule.onGps(location.getSpeed() * 3.6, mono, received);
         if (hit != null && hit.alert) onCrash(hit);
     }
 
@@ -330,6 +360,7 @@ public class TripService extends Service implements SensorEventListener, Locatio
     private void onCrash(CrashRule.Hit hit) {
         if (!alertsOn || pendingSend != null) return;
         try {
+            SmsReceipt.trip.reset(0);
             lastAlert = new JSONObject();
             lastAlert.put("t", hit.t);
             lastAlert.put("trigger", hit.trigger);
@@ -414,44 +445,14 @@ public class TripService extends Service implements SensorEventListener, Locatio
 
         ArrayList<String> parts = sms.divideMessage(body);
         // One callback per message part per contact.
-        smsTotal = alertNumbers.length * parts.size();
-        smsSentOk = 0;
-        smsFailed = 0;
-        smsDelivered = 0;
-        setAlertState("queued", 0);
-
-        int code = 100;
-        for (String number : alertNumbers) {
-            ArrayList<PendingIntent> sentIntents = new ArrayList<>();
-            ArrayList<PendingIntent> deliveryIntents = new ArrayList<>();
-            for (int i = 0; i < parts.size(); i++) {
-                sentIntents.add(smsPending(ACTION_SMS_SENT, code++, number));
-                deliveryIntents.add(smsPending(ACTION_SMS_DELIVERED, code++, number));
-            }
+        SmsReceipt.trip.reset(parts.size());
+        for(String number:alertNumbers) {
             try {
-                sms.sendMultipartTextMessage(number, null, parts, sentIntents, deliveryIntents);
-            } catch (Exception e) {
-                smsFailed += parts.size();
-            }
+                sms.sendMultipartTextMessage(number,null,parts,
+                    SmsReceipt.trip.intents(this,number,false),SmsReceipt.trip.intents(this,number,true));
+            } catch(Exception e) { SmsReceipt.trip.failed(number); }
         }
-
-        // Never claim success here: the receiver decides "sent" or "delivered".
-        if (smsFailed >= smsTotal) {
-            setAlertState("failed", 0);
-            updateAlertNotification("Could not send emergency SMS", "Call 112 now if you need help.");
-        } else {
-            updateAlertNotification(
-                "Emergency SMS queued",
-                "Sending to " + alertNumbers.length + " contact(s). This screen updates when the network confirms.");
-        }
-    }
-
-    private PendingIntent smsPending(String action, int code, String number) {
-        Intent intent = new Intent(action).setPackage(getPackageName());
-        intent.putExtra("number", number);
-        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) flags |= PendingIntent.FLAG_IMMUTABLE;
-        return PendingIntent.getBroadcast(this, code, intent, flags);
+        reportSmsProgress();
     }
 
     private void setAlertState(String state, int sent) {
@@ -479,8 +480,14 @@ public class TripService extends Service implements SensorEventListener, Locatio
     JSONObject status() throws Exception {
         synchronized (lock) {
             JSONObject out = new JSONObject();
-            out.put("running", true);
+            out.put("running", started);
+            out.put("restored", restored);
+            out.put("limited", limited());
+            out.put("contactCount", alertNumbers.length);
+            out.put("gpsRetries", gpsHealth.retries);
+            out.put("gpsUsable", gpsHealth.usable(SystemClock.elapsedRealtime()));
             out.put("alerts", alertsOn);
+            out.put("receipts",SmsReceipt.trip.rows());
             if (lastAlert != null) out.put("lastAlert", new JSONObject(lastAlert.toString()));
             out.put("samples", samples);
             out.put("buffered", accelLen / 4);
@@ -494,15 +501,16 @@ public class TripService extends Service implements SensorEventListener, Locatio
 
     @Override
     public void onDestroy() {
-        if (pendingSend != null) handler.removeCallbacks(pendingSend);
-        if (sensorManager != null) sensorManager.unregisterListener(this);
-        if (locationManager != null) locationManager.removeUpdates(this);
-        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
-        try {
-            unregisterReceiver(smsReceiver);
-        } catch (Exception ignored) {
-            // Not registered; nothing to undo.
+        started = false;
+        handler.removeCallbacks(gpsWatch);
+        handler.removeCallbacks(protectionWatch);
+        if (pendingSend != null) {
+            handler.removeCallbacks(pendingSend);
+            ((NotificationManager) getSystemService(NOTIFICATION_SERVICE)).cancel(ALERT_NOTIFICATION_ID);
         }
+        if (sensorManager != null) sensorManager.unregisterListener(this);
+        unsubscribeGps();
+        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         instance = null;
         super.onDestroy();
     }

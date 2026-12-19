@@ -445,9 +445,9 @@ export default function MedicalIdModal({ open, onClose, startInEdit = false, map
               <Shield size={15} color="#FFFFFF" strokeWidth={2} />
             </div>
             <div className="privacy-body">
-              <div className="privacy-title">{t('medical_id.privacy_title', 'Your data never leaves this device')}</div>
+              <div className="privacy-title">{t('medical_id.privacy_title', 'How sharing works')}</div>
               <div className="privacy-text">
-                {t('medical_id.privacy_text', 'Stored locally only. Never uploaded to any server. Only shared with emergency services when SOS is activated.')}
+                {t('medical_id.privacy_text', 'Your profile is stored on this phone. An SOS can share details with responders.')}
               </div>
             </div>
           </div>
