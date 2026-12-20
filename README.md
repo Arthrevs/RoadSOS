@@ -238,5 +238,5 @@ Phone: logged as "Nothing 4a". Battery use per hour of logging: not measured.
 
 | Name | Built |
 |---|---|
-| **[FILL]** | **[FILL]** |
-| **[FILL]** | **[FILL]** |
+| Arindam Nath | App screens, languages, trip logger and field testing |
+| Prajnadeep Sarma | Crash detection, Android background service, SMS alerts and backend |
