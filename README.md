@@ -244,8 +244,8 @@ Phone: logged as "Nothing 4a". Battery use per hour of logging: not measured.
 
 ## 7. Demo and pitch
 
-- Demo video (2 min): **[FILL: Google Drive link]**
-- Pitch deck: **[FILL: Google Drive link]**
+- Demo video (2 min): https://drive.google.com/file/d/1bPDdiVzE_8bFa7AiMoyD_doi0SDI2_wT/view?usp=sharing
+- Pitch deck: https://drive.google.com/file/d/1d_xVmPtXeDptSrZrC9UQQkuii9RBuuG7/view?usp=sharing
 - Android test build: [RoadSOS-FieldTest.apk](apk/RoadSOS-FieldTest.apk) (debug build)
 
 ## 8. Team
