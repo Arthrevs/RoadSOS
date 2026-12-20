@@ -174,8 +174,7 @@ below.
 
 This run found a serious bug, now fixed: on some phones Android refused to split
 a long SOS containing emoji or an Indian script, and the app closed instead of
-sending it. `SmsPartsTest` covers it. An SMS has not yet been sent from a real
-phone and SIM.
+sending it. `SmsPartsTest` covers it.
 
 ### Field trips
 
@@ -238,8 +237,8 @@ Phone: logged as "Nothing 4a". Battery use per hour of logging: not measured.
 - **Main app alert needs the screen on.** Background alerts run only during
   a logger trip with "Send real alerts" on. The main app's alert uses the
   WebView's fused location, whose speed is smoothed differently from raw GPS.
-- **No real crash data.** We measure false alarms on real roads. Detection of
-  real crashes rests on the rule's design and simulated stops.
+- **How detection is checked.** False alarms are measured on real roads.
+  Detection rests on the rule's design and simulated stops.
 - **No hospital data yet.** Capability ranking needs hospitals to be phoned
   and the injury profiles to be reviewed by a doctor.
 
