@@ -11,7 +11,7 @@ import { useTripRecorder } from '../hooks/useTripRecorder';
 import { ruleBasedTriage } from '../utils/googlePlaces';
 
 const h = vi.hoisted(() => ({
-  contacts: [], photo: null, drain: [], trip: null, saved: [],
+  contacts: [], photo: null, drain: [], trip: null, saved: [], chunks: [],
   update: vi.fn(), create: vi.fn(async () => 'https://x/track/abc'),
 }));
 vi.mock('react-i18next', () => ({
@@ -35,7 +35,7 @@ vi.mock('../utils/nativeTripLogger', () => ({
   },
   serviceOptions: () => ({ alerts: false }),
 }));
-vi.mock('../utils/tripStore', () => ({ saveTrip: async t => { h.trip = t; }, saveChunk: async () => {}, loadChunks: async () => h.saved }));
+vi.mock('../utils/tripStore', () => ({ saveTrip: async t => { h.trip = t; }, saveChunk: async c => { h.chunks.push(c); }, loadChunks: async () => h.saved }));
 
 const location = { lat: 20.3, lon: 85.8 };
 const numbers = { ambulance: '108', police: '100', general: '112' };
@@ -160,6 +160,20 @@ describe('trip log in the Android app', () => {
     await act(async () => { await api.stop(); });
     expect(h.trip.alertCount).toBe(1);
     expect(h.trip.candidateCount).toBe(0);
+  });
+
+  it('reads every waiting block, one at a time, before ending a trip', async () => {
+    vi.stubGlobal('atob', b => Buffer.from(b, 'base64').toString('binary'));
+    await render(<Probe />);
+    await act(async () => { await api.start({}); });
+    const t0 = Date.now();
+    h.drain = [0, 1, 2].map(i => ({ t0: t0 + i * 1000, gps: [], accel: accel([[0, 0, 0, 9.8], [20, 0, 0, 9.8]]), more: i < 2 }));
+    h.chunks = [];
+    await act(async () => { await api.stop(); });
+    expect(h.chunks.map(c => c.accel.length / 4)).toEqual([2, 2, 2]);
+    expect(h.chunks.map(c => c.seq)).toEqual([0, 1, 2]);
+    expect(h.trip.samples).toBe(6);
+    expect(h.trip.endedAt).toBeTruthy();
   });
 
   it('keeps GPS quality figures across a resume', async () => {

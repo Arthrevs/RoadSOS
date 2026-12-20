@@ -74,6 +74,7 @@ export function useTripRecorder() {
   const lastRuleTRef = useRef(null);
   const statsRef = useRef(null);
   const cleanupRef = useRef([]);
+  const flushingRef = useRef(null);
 
   const recordTrigger = useCallback((hit) => {
     const t = tripRef.current;
@@ -138,16 +139,9 @@ export function useTripRecorder() {
     }
   }, [recordTrigger]);
 
-  const flush = useCallback(async () => {
+  // Saves what has been recorded since the last call as one chunk.
+  const saveBuffered = useCallback(async () => {
     const t = tripRef.current;
-    if (!t) return;
-    if (NativeTripLogger && !t.endedAt) {
-      try {
-        ingestNative(await NativeTripLogger.drain());
-      } catch {
-        // Service not ready yet; the next flush picks the data up.
-      }
-    }
     const buf = bufRef.current;
     const chunk = {
       tripId: t.id,
@@ -183,7 +177,28 @@ export function useTripRecorder() {
     } catch (e) {
       setError(`Could not save: ${e?.message || e}`);
     }
-  }, [ingestNative]);
+  }, []);
+
+  const flush = useCallback(() => {
+    // Reading a long screen-off stretch takes many calls; never interleave two.
+    flushingRef.current ??= (async () => {
+      let more = !!tripRef.current;
+      while (more) {
+        more = false;
+        if (NativeTripLogger && !tripRef.current.endedAt) {
+          try {
+            const block = await NativeTripLogger.drain();
+            ingestNative(block);
+            more = !!block?.more;
+          } catch {
+            // Service not ready yet; the next flush picks the data up.
+          }
+        }
+        await saveBuffered();
+      }
+    })().finally(() => { flushingRef.current = null; });
+    return flushingRef.current;
+  }, [ingestNative, saveBuffered]);
 
   // Wires sensors (browser) and timers to a trip, new or resumed. In the APK
   // the background service does the sensing and the timers drain it.
@@ -442,6 +457,8 @@ export function useTripRecorder() {
     cleanupRef.current.forEach((fn) => fn());
     cleanupRef.current = [];
     if (NativeTripLogger) {
+      // Stopping hands over one last block, so read any earlier ones first.
+      await flush();
       try {
         ingestNative(await NativeTripLogger.stop());
       } catch {
