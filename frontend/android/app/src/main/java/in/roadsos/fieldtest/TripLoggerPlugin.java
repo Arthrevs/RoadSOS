@@ -148,12 +148,29 @@ public class TripLoggerPlugin extends Plugin {
         }
     }
 
-    /** Opens the battery-optimisation list so testers can exempt the app. */
+    /**
+     * Asks to exempt the app from battery optimisation with the one-tap system dialog. Phone
+     * makers label their "background usage" switch as if it did this, but it does not.
+     * Falls back to the system list if the dialog is unavailable or already granted.
+     */
     @PluginMethod
     public void openBatterySettings(PluginCall call) {
-        Intent intent = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        getContext().startActivity(intent);
+        android.content.Context c = getContext();
+        android.os.PowerManager power = c.getSystemService(android.os.PowerManager.class);
+        Intent list = new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (power != null && !power.isIgnoringBatteryOptimizations(c.getPackageName())) {
+            try {
+                c.startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                    android.net.Uri.parse("package:" + c.getPackageName()))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                call.resolve();
+                return;
+            } catch (Exception ignored) {
+                // Some phones remove the dialog. The list still works.
+            }
+        }
+        c.startActivity(list);
         call.resolve();
     }
 }

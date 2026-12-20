@@ -130,7 +130,7 @@ the user: SMS at their normal rate when an alert is actually sent.
 
 | Dataset | What | Where |
 |---|---|---|
-| Field trips | 1 trip, 220.1 km, 3.3 hours; accelerometer at 60 Hz or more and GPS at 1 Hz; vehicle, phone position, road type, rain | `roadsos-trip/1` JSON, kept by the team: it holds a tester's exact route |
+| Field trips | 2 trips, 276.5 km, 4.1 hours; accelerometer at 60 Hz or more and GPS at 1 Hz; vehicle, phone position, road type, rain | `roadsos-trip/1` JSON, kept by the team: it holds a tester's exact route |
 
 **Data used**
 
@@ -149,7 +149,7 @@ tracks, so testers share them only with the team.
 
 ### Tests
 
-- 292 JavaScript, 26 Java and 217 Python tests: crash rule, trip recording
+- 294 JavaScript, 26 Java and 217 Python tests: crash rule, trip recording
   and export, replay, hospital ranking, SMS channel choice, backend endpoints,
   translation key parity across 48 languages, and a check that the JavaScript
   and Java crash rules use the same thresholds.
@@ -180,32 +180,35 @@ phone and SIM.
 ### Field trips
 
 Would-alerts are false alarms, since no trip contained a crash. So far there
-is one trip: Jonai to Jorhat, Assam, 20 December 2026, by car in daylight with
-the phone on a seat. No threshold was tuned on it.
+are two trips, both on 20 December 2026, by car with the phone on a seat: Jonai
+to Jorhat, Assam, in daylight, and a 56.4 km highway drive after dark. No
+threshold was tuned on either.
 
 | Group | Trips | km | Night km | Hours | Would-alerts | Per 100 km | Per hour |
 |---|---|---|---|---|---|---|---|
-| All | 1 | 220.1 | 0 | 3.30 | 0 | 0.00 | 0.00 |
+| All | 2 | 276.5 | 56.4 | 4.07 | 0 | 0.00 | 0.00 |
 | Two-wheeler, rider | 0 | not tested | | | | | |
-| Car | 1 | 220.1 | 0 | 3.30 | 0 | 0.00 | 0.00 |
+| Car | 2 | 276.5 | 56.4 | 4.07 | 0 | 0.00 | 0.00 |
 | Bus | 0 | not tested | | | | | |
 | Phone in trouser pocket | 0 | not tested | | | | | |
 | Phone on mount | 0 | not tested | | | | | |
 | Rain | 0 | not tested | | | | | |
 
-What the trip shows:
+What the trips show:
 
-- **Impact alone would have been a bad rule.** Bumps passed 3.5 g 53 times, up
+- **Impact alone would have been a bad rule.** On the day trip, bumps passed 3.5 g 53 times, up
   to 9.8 g, nearly all with the car still moving. None became an alert, because the rule
   also needs a sudden stop.
-- **Ordinary stops were well clear of the limit.** The fastest stop from
+- **Ordinary stops were well clear of the limit.** On the day trip, the fastest stop from
   40 km/h to 5 km/h took 5.0 s; the rule needs 2.5 s or less.
 - **Recording was complete.** 100% of the time was sensed, including 72
   minutes when the app was in the background, with 11,894 GPS fixes at a
   median accuracy of 10 m.
+- **The night drive** was also recorded in full: 46 minutes, no gaps, 2,789 GPS
+  fixes at a median accuracy of 10 m, strongest jolt 4.3 g, no would-alert.
 
-One trip is too little to claim a false-alarm rate. Zero alerts in 220 km only
-says the true rate is probably below about 1.4 per 100 km (95% bound).
+Two car trips are too few to claim a false-alarm rate. Zero alerts in 276 km
+only says the true rate is probably below about 1.1 per 100 km (95% bound).
 
 Phone: logged as "Nothing 4a". Battery use per hour of logging: not measured.
 
@@ -220,17 +223,17 @@ Phone: logged as "Nothing 4a". Battery use per hour of logging: not measured.
   collapse may not match the person.
 - **Night.** The rule uses GPS and motion, not the camera, so darkness does
   not affect detection. Night matters because fewer people are around to see
-  a crash, which is when the SMS matters most. Night results:
-  none yet; the trip so far was in daylight.
+  a crash, which is when the SMS matters most. Night results: one dry highway
+  drive of 56.4 km by car, no would-alert. Not tested at night on a two-wheeler.
 - **Rain.** GPS and accelerometer work in rain; slippery-road falls at low
-  speed fall under the 40 km/h limit above. Untested: the trip was dry.
+  speed fall under the 40 km/h limit above. Untested: both trips were dry.
 - **Rural roads and poor signal.** GPS drops out in cuttings, under trees and
   in tunnels; the rule needs consecutive fixes, so a crash during a dropout
   can be missed. The SMS needs mobile signal; if there is none, Android does
   not send it and the app does not retry yet.
 - **Battery savers.** OnePlus and other phones stop background apps unless
   the app is exempted; the logger links to the setting. Measured coverage:
-  100% on the one field trip.
+  100% on both field trips.
 - **Main app alert needs the screen on.** Background alerts run only during
   a logger trip with "Send real alerts" on. The main app's alert uses the
   WebView's fused location, whose speed is smoothed differently from raw GPS.
