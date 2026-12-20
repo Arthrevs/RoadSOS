@@ -105,7 +105,7 @@ Put a name against each.
 | Phone hospitals near our routes | [HOSPITAL_CALL_SCRIPT.md](HOSPITAL_CALL_SCRIPT.md) | |
 | Get a doctor to correct and sign the injury requirements | [DOCTOR_REVIEW.md](DOCTOR_REVIEW.md) | |
 | Add a Google Places key on Render (phone numbers) | section 6 above | |
-| Fill the `[FILL]` gaps and use as the repo README | [SUBMISSION_README.md](SUBMISSION_README.md) | |
+| Fill the `[FILL]` gaps (video, deck, team) | [README.md](../README.md) | |
 | Idea document (8 points), deck (10 slides), 2-minute video | section 1 above | |
 
 Do the trips and hospital calls first: every number in the README depends on

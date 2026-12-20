@@ -377,9 +377,7 @@ def build_tex() -> str:
 }
 \vspace{0.4cm}\hrule\vspace{1.5cm}
 {\normalsize\color{rsgrey}
-  \textbf{Submission deadline:} 31 May 2026 \quad
-  \textbf{Repository:} \url{https://github.com/Arthrevs/RoadSOS}\\[0.4cm]
-  \textbf{Live app:} \url{https://roadsos-frontend.vercel.app}
+  \textbf{Repository:} \url{https://github.com/Arthrevs/RoadSOS}
 }
 \vfill
 \begin{tabular}{ll}
