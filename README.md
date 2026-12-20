@@ -246,9 +246,7 @@ Phone: logged as "Nothing 4a". Battery use per hour of logging: not measured.
 
 - Demo video (2 min): **[FILL: Google Drive link]**
 - Pitch deck: **[FILL: Google Drive link]**
-- Web app, to try without installing: https://roadsos-frontend.vercel.app
-  (background crash alerts need the Android app)
-- Android test build: [RoadSOS-FieldTest.apk](https://github.com/Arthrevs/RoadSOS/raw/main/apk/RoadSOS-FieldTest.apk) (debug build)
+- Android test build: [RoadSOS-FieldTest.apk](apk/RoadSOS-FieldTest.apk) (debug build)
 
 ## 8. Team
 
