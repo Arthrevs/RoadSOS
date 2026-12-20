@@ -431,7 +431,7 @@ public class TripService extends Service implements SensorEventListener, Locatio
             return;
         }
 
-        ArrayList<String> parts = sms.divideMessage(body);
+        ArrayList<String> parts = SmsParts.split(sms::divideMessage, body);
         // One callback per message part per contact.
         SmsReceipt.trip.reset(parts.size());
         for(String number:alertNumbers) {
