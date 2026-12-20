@@ -6,8 +6,8 @@ Queries eight categories of emergency-relevant services around a coordinate
 applies cache, and returns a distance-sorted list of normalised contact
 objects.
 
-Category coverage is aligned with the IIT Madras Road Safety Hackathon 2026
-"Key Aspects for Coders to Include" — specifically: police, hospitals,
+Category coverage follows the services a road accident needs,
+namely police, hospitals,
 ambulance services, towing services, puncture shops (tyre), and showrooms.
 
 Reliability hardening:

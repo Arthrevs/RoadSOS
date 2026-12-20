@@ -81,7 +81,7 @@ app = FastAPI(
     description=(
         "Location-aware emergency contact API for road accidents. "
         "Combines OpenStreetMap Overpass + Google Places + AI triage. "
-        "Built for the National Road Safety Hackathon 2026 (CoERS × IIT Madras).\n\n"
+        "Built for road safety: finding help fast after a crash.\n\n"
         "**Reliability features:**\n"
         "- Per-IP rate limiting on `/search` (120 req/min, burst 80) and `/triage` (80 req/min, burst 40)\n"
         "- Request-ID tracing via `x-request-id` response header\n"
