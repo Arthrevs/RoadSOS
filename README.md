@@ -1,312 +1,238 @@
-<img width="348" height="116" alt="RoadSOS Logo" src="./docs/RoadSOSlogo.png" />
+# RoadSOS: crash alerts that work with the phone in your pocket
 
-> [!IMPORTANT]
-> **Judges:** Please visit [https://roadsos-frontend.vercel.app/demo](https://roadsos-frontend.vercel.app/demo) or `http://localhost:5173/demo` when running locally to see the full potential of RoadSOS.
+## 1. Theme and problem
 
-### **The right emergency contact, in one tap, even with no signal.**
+**Theme 3: Emergency care that saves crash victims.**
 
-*A location-aware Progressive Web App that connects road accident victims and bystanders to the right help in under 10 seconds — globally, offline, and intelligently.*
+When a rider crashes alone, nobody may know. In 2024, hit-and-run crashes
+alone killed 34,030 people in India, 19.2% of all road deaths, in 68,584
+crashes ([MoRTH, Road Accidents in India 2024](https://morth.gov.in/backend/documents/uploaded/1781177676_V1gUW8tJWT.pdf), pp. 39-40).
+On national highways, two-wheeler users are 45.1% of deaths (same report,
+Table 2.11). A review of trauma deaths in five large Indian hospitals judged
+58% of them preventable ([Roy et al., 2017](https://pmc.ncbi.nlm.nih.gov/articles/PMC5314603/)).
 
----
+Two delays decide many of those deaths: **how long before anyone is told**,
+and **whether the victim reaches a hospital that can treat them** rather than
+the nearest building with a red cross. A crash-alert app only helps if it
+works with the phone in a pocket and the screen off, and if its false alarms
+are rare enough that people leave it on. Most crash-detection projects report
+accuracy on synthetic sensor traces. We measure it on real roads.
 
-[![Status](https://img.shields.io/badge/Status-Hackathon%20Build-c0392b?style=for-the-badge)](https://coers.iitm.ac.in/events/Hackathon/2026/rule_book/)
-[![Hackathon](https://img.shields.io/badge/IIT%20Madras-Road%20Safety%202026-1a1f2e?style=for-the-badge)](https://coers.iitm.ac.in/)
-[![PWA](https://img.shields.io/badge/PWA-Installable-5a0fc8?style=for-the-badge&logo=pwa&logoColor=white)](https://web.dev/progressive-web-apps/)
-[![Offline](https://img.shields.io/badge/-Works%20Offline-27ae60?style=flat-square&logo=serviceworker&logoColor=white)](#-offline-architecture-4-tier-fallback)
+## 2. Solution overview
 
-[![React](https://img.shields.io/badge/-React%2018.3-61DAFB?style=flat-square&logo=react&logoColor=white)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/-Vite%207.3.3-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
-[![FastAPI](https://img.shields.io/badge/-FastAPI%200.115-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Python](https://img.shields.io/badge/-Python%203.11-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![Gemini](https://img.shields.io/badge/-Google%20Gemini%202.5%20Flash-4285F4?style=flat-square&logo=google&logoColor=white)](https://ai.google.dev/gemini-api)
-[![OSM](https://img.shields.io/badge/-OpenStreetMap-7EBC6F?style=flat-square&logo=openstreetmap&logoColor=white)](https://www.openstreetmap.org/)
+RoadSOS is an Android app (and a web app) that:
 
-[![Backend Tests](https://github.com/Arthrevs/RoadSOS/actions/workflows/backend-tests.yml/badge.svg)](https://github.com/Arthrevs/RoadSOS/actions/workflows/backend-tests.yml)
-[![Countries](https://img.shields.io/badge/-200%20Countries-3498db?style=flat-square&logo=googleearth&logoColor=white)](#-international-coverage)
-[![Languages](https://img.shields.io/badge/-48%20Languages-9b59b6?style=flat-square&logo=googletranslate&logoColor=white)](#-features)
-[![License](https://img.shields.io/badge/-MIT%20License-eab308?style=flat-square&logo=opensourceinitiative&logoColor=white)](https://github.com/Arthrevs/RoadSOS/blob/main/LICENSE)
+1. **Detects a likely crash with the screen off.** A background service reads
+   GPS and the accelerometer and flags a sudden stop from sustained speed.
+2. **Texts emergency contacts automatically** if the rider does not tap
+   "I'm OK" within 30 seconds. The SMS carries the rider's name, a map link
+   with GPS accuracy, and the time. No data connection or tap is needed.
+3. **Can rank hospitals by what they can treat**, not just distance. The
+   ranking is built and tested, but its hospital list is still empty and its
+   injury profiles are drafts that no doctor has reviewed, so it does not yet
+   change what a user sees.
+4. **Measures its own false alarms on real trips.** A record-only trip logger
+   runs the same crash rule on every journey and logs would-be alerts
+   without sending anything. Every real trip is a non-crash, so each
+   would-alert is a false alarm we can count per 100 km.
 
-**[<img src="./docs/target-dart.svg" width="16" height="16" align="absmiddle" /> Problem](#-the-problem) · [<img src="./docs/sliders-horizontal.svg" width="16" height="16" align="absmiddle" /> Features](#-features) · [<img src="./docs/clipboard-check-custom.svg" width="16" height="16" align="absmiddle" /> Evaluation Criteria](#-how-roadsos-meets-each-evaluation-criterion) · [<img src="./docs/architecture-custom.svg" width="16" height="16" align="absmiddle" /> Architecture](#-architecture) · [<img src="./docs/rocket-custom.svg" width="16" height="16" align="absmiddle" /> Quick Start](#-quick-start) · [<img src="https://api.iconify.design/lucide/mic.svg?color=%2382eefd" width="16" height="16" align="absmiddle" /> Walkthrough](#-three-minute-walkthrough) · [<img src="./docs/file-text-custom.svg" width="16" height="16" align="absmiddle" /> Docs](https://github.com/Arthrevs/RoadSOS/blob/main/docs)**
+Earlier RoadSOS work (2026) is kept: 48 languages, offline emergency
+numbers for 200 countries, Plus Codes, and nearby services.
 
----
+## 3. How it works
 
-## <img src="./docs/file-text-custom.svg" width="24" height="24" align="absmiddle" /> Documentation
+**Crash rule** (`frontend/src/utils/crashDetector.js`, and the identical
+`CrashRule.java` for the background service):
 
-| Document | Description |
-| --- | --- |
-| [**Technical Reference** (PDF)](https://github.com/Arthrevs/RoadSOS/blob/main/docs/TECHNICAL.pdf) | Full technical deep-dive: backend orchestration, search-phase budgets, offline tiers, crash detection, i18n, CI/CD, deployment, observability |
-| [**Architecture Review** (Markdown)](https://github.com/Arthrevs/RoadSOS/blob/main/docs/ARCHITECTURE.md) | ADR-style architecture audit: system topology, service interactions, reliability patterns, known risks |
-| [**Hackathon Submission** (PDF)](https://github.com/Arthrevs/RoadSOS/blob/main/docs/RoadSOS_Submission.pdf) | Judges' submission package: assumptions, software packages, architecture summary, full source code |
+- at least 40 km/h for two or more GPS fixes, then 5 km/h or less within
+  2.5 s, inside a 6 s window, then
+- an accelerometer spike over 3.5 g within 4 s upgrades the trigger to
+  `gps+accel`, but a spike alone never fires (phones get dropped);
+- 12 s cooldown between alerts.
 
----
+A test checks that the browser app, the replay tools and the Android service
+all use the same thresholds.
 
-## <img src="./docs/target-dart.svg" width="24" height="24" align="absmiddle" /> The Problem
+**Background service** (`frontend/android/.../TripService.java`): an Android
+foreground service with a partial wake lock records the accelerometer at
+about 60 Hz and GPS at 1 Hz. With real alerts on, it runs the crash rule
+itself, sounds an alarm notification with a 30 s countdown and an "I'm OK"
+button, then sends the SMS with Android's `SmsManager`.
 
-> India records roughly **1.5 lakh road accident deaths every year.** Most are not killed by the crash itself — they are killed by **delay**.
+**Record-only logger** (`/log` in the web app, the start screen in the APK):
+the tester picks vehicle, phone position, road type and rain. Data is saved
+in 10 s chunks to IndexedDB, survives the app being closed (trips can be
+resumed), and exports as a `roadsos-trip/1` JSON file.
 
-Medical professionals call the first sixty minutes after a severe injury *the golden hour*. Survival rates collapse once that window closes. Yet at a real crash scene on NH-44 or NH-48, a bystander does this:
+**Replay** (`tools/replay_trips.mjs`): runs exported trips through the crash
+rule, labels night distance from the sun's position, and reports would-alerts
+per 100 km and per hour by vehicle, phone position and rain. `--split` keeps
+earlier trips for tuning thresholds and reports only later trips.
 
-1. Opens Google Maps
-2. Searches "hospital near me"
-3. Scrolls through generic results
-4. Tries to work out which one has a trauma unit
-5. Searches separately for the phone number
-6. Repeats for police, ambulance, towing
+**Hospital capability** (`frontend/src/utils/hospitalCapability.js`): each
+hospital has yes / no / unknown for 24-hour casualty doctor, CT, general
+surgeon, neurosurgeon, orthopaedic surgeon, X-ray, ICU and blood bank. An
+injury profile (for example `major`: casualty doctor, CT, surgeon, blood
+bank) decides who can treat. For an injured victim, hospitals that can treat
+come first; others keep their order. `tools/nearest_vs_capable.mjs` measures
+how often the nearest hospital on our routes cannot treat a serious injury.
 
-**Two to three minutes lost. Minutes that decide outcomes.**
+## 4. Setup and run
 
-This is not a hypothetical concern. On **29 May 2026**, hearing a petition by the road-safety NGO **SaveLIFE Foundation**, the **Supreme Court of India** held that trauma care is part of the Right to Life under **Article 21** and ordered all states to operationalise the single **112** emergency number nationwide, with GPS-connected ambulance dispatch. The Court also noted that bystanders frequently hesitate to help because of fear of police and legal hassle.
+Requirements: Node 20 or newer and Python 3.11 or newer. For the APK: JDK 17
+and the Android SDK (platform 34).
 
-RoadSOS is built for exactly the gap that ruling identifies — the seconds between a crash and the *right* call, especially where the network is weak and the official GPS-dispatch backbone has not yet reached.
-
-**RoadSOS does this in one screen:** one list of categorised contacts, sorted by what *this specific situation* needs, working with or without internet, in one tap.
-
-> RoadSOS does **not** replace 112. It runs **in parallel** with it: call 112 while a bystander uses RoadSOS to see the nearest trauma centre's own number — even with no signal, where 112's smart dispatch can't reach. **Parallel response saves minutes.**
-
----
-
-## <img src="./docs/sliders-horizontal.svg" width="24" height="24" align="absmiddle" /> Features
-
-| Feature | What it does |
-| --- | --- |
-| <img src="https://api.iconify.design/lucide/map-pin.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> **Location-Aware, Instantly** | GPS detection with a 10-second timeout and automatic fallback to IP-based geolocation. The search starts the moment the app opens — no buttons, no menus. |
-| <img src="https://api.iconify.design/lucide/bot.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> **AI-Prioritised Contacts** | Two questions — *injured? blocking traffic?* — and Gemini 2.5 Flash reorders the entire contact list for the situation. The top card states **why** it was prioritised. Deterministic rule-based fallback if the API is down. |
-| <img src="https://api.iconify.design/lucide/signal.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> **Genuinely Offline (4-tier)** | Service Worker + localStorage (7-day TTL, ~1.1 km grid) + a **bundled 938-facility directory across 200 countries** + **bundled national emergency numbers for 200 countries**. |
-| <img src="https://api.iconify.design/lucide/map.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> **Smart Spatial Caching** | The local device cache enforces a strict 5km safety limit to prevent serving irrelevant hospitals if you drive away. To solve dead-zones, the **"Save Area"** button actively fetches 7 overlapping zones in an 8km ring around you, guaranteeing zero blind spots. A dedicated **Offline Trip Planner** does the same by sampling waypoints along an OSRM driving route (e.g. pre-fetching Chennai → Bengaluru before you leave). |
-| <img src="https://api.iconify.design/lucide/id-card.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> **Emergency Medical ID** | Blood type, allergies, conditions, medications, and an emergency contact stored entirely on-device (localStorage — **nothing ever leaves the phone**). A first responder taps the persistent **<img src="https://api.iconify.design/lucide/id-card.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> Medical ID** button to see a high-contrast paramedic-friendly card. |
-| <img src="https://api.iconify.design/lucide/map-pin.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> **Plus Codes (Open Location Code)** | Every crash alert encodes the GPS into a dispatcher-friendly Plus Code like `7M5237MC+37` — far easier to read aloud than `13.0827, 80.2707`. Encoder is hand-written in pure JS (~80 LOC, **fully offline, zero deps**) in `frontend/src/utils/plusCodes.js`. |
-| <img src="https://api.iconify.design/lucide/smartphone.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> **SOS-by-SMS** | When voice fails but SMS still works (common in dead zones), one tap pre-composes an SMS to your emergency contact with blood type, allergies, Plus Code, GPS, and a Google Maps link. Uses the native `sms:` scheme — works on iOS and Android. |
-| <img src="https://api.iconify.design/lucide/siren.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> **SOS Broadcast** | One tap composes a pre-filled WhatsApp message: GPS, nearest landmark, recommended contact. SMS fallback if WhatsApp is unavailable. Copy-coordinates button for verbal handoff. |
-| <img src="https://api.iconify.design/lucide/shield.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> **GPS-Velocity Crash Detection** | Detects a collapse from sustained highway speed (≥40 km/h) to a standstill (≤5 km/h) within 2.5 s. An accelerometer spike (≥3.5 G) is used **only to confirm** what GPS already suspects — it never fires alone. **PIN-cancel** safety layer prevents accidental dismissal. |
-| <img src="https://api.iconify.design/lucide/satellite-dish.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> **Live GPS Tracking** | Visit `/track` to view active incident response routes. Three demo routes are available demonstrating real-time map plotting for emergency dispatch. |
-| <img src="https://api.iconify.design/lucide/globe.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> **Globally Aware** | Reverse-geocode country detection. Cross the India–Nepal border and the emergency numbers switch from `108 / 100 / 101` to `102 / 100 / 101` automatically. |
-| <img src="https://api.iconify.design/lucide/globe.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> **48 Languages, 6 RTL** | All 22 official Indian (Schedule VIII) languages plus 26 international languages. Full RTL layout for Arabic, Persian, Hebrew, Urdu, Kashmiri, and Sindhi. First-launch picker requires manual selection — no surveillance-style GPS auto-detection. |
-| <img src="https://api.iconify.design/lucide/map.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> **Real GPS-Anchored Map** | Leaflet + OpenStreetMap (CartoDB Dark Matter tiles, no API key). Your actual surroundings, not a stock illustration. Up to six nearest contacts pinned at real lat/lon with category-coloured markers (red = medical, blue = police, teal = mechanical). |
-
----
-
-## <img src="./docs/clipboard-check-custom.svg" width="24" height="24" align="absmiddle" /> How RoadSOS Meets Each Evaluation Criterion
-
-The 2026 problem statement scores five things. Here is exactly where each is implemented.
-
-| Criterion | How RoadSOS delivers it | Where to look |
-| --- | --- | --- |
-| **Reliability & data accuracy** | Every upstream call is wrapped so `/search` **never returns 5xx** — it degrades to an empty list with an honest `source` tag. Three Overpass mirrors raced concurrently (first healthy response wins). National emergency numbers for all 200 countries verified clean: **0 blank fields, 0 placeholders, 0 duplicate country codes.** India (112/100/108/101 + highway 1033) and demo countries (UK 999, Japan 110/119, Germany 110/112) confirmed against authoritative sources. | `backend/services/search_service.py`, `backend/data/emergency_seed.json` |
-| **Number of contacts fetched** | OSM Overpass + Google Places fired in **parallel**; 7 service categories across ~13 OSM tag pairs. Auto-expand 8 km → 25 km when sparse. Top-6 phoneless results enriched via Google Place Details (capped at 6 calls/search). Typical urban result: **10–15 categorised, dialable contacts.** | `backend/services/overpass_service.py`, `googleplaces_service.py` |
-| **Offline functionality** | 4-tier fallback (below). National emergency numbers render with **zero network** (they only need the country). Route results pre-fetched while online are cached 7 days. 938 bundled facilities give a last-resort nearest hospital with honest distance labels. | `frontend/src/App.jsx`, `utils/offlineDB.js`, `utils/bundledFacilities.js` |
-| **Innovation & additional features** | AI triage with visible reasoning · offline Plus Codes · on-device Medical ID · SOS-by-SMS with medical payload · GPS-velocity crash detection with PIN-cancel · 48-language i18n with RTL. | `frontend/src/utils/`, `frontend/src/components/` |
-| **Information integration across countries** | ISO-3166 country code from Nominatim reverse-geocoding switches the visible national numbers automatically. 200 countries pre-loaded. Demo-location picker (BLR / LON / TYO / BER / etc.) verifies cross-border behaviour live. | `frontend/src/utils/emergencyNumbers.js`, `frontend/src/App.jsx` |
-
----
-
-## <img src="https://api.iconify.design/lucide/swords.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> How We're Different
-
-| Scenario | Google Maps | Calling 112 | **RoadSOS** |
-| --- | --- | --- | --- |
-| Time to first emergency contact | 2–3 min (search + scroll + read) | 1 ring + dispatcher routing | **< 10 s** |
-| Works without internet | ❌ | ✅ (voice only) | ✅ **(visual list + cached results + national numbers)** |
-| Surfaces trauma units specifically | ❌ (lists all hospitals) | Indirect (dispatcher decides) | ✅ **(category-tagged)** |
-| Prioritises by injury / traffic context | ❌ | Manual via dispatcher | ✅ **(AI triage)** |
-| Works internationally without re-learning | Partial | Numbers change per country | ✅ **(200 countries pre-loaded)** |
-| Broadcasts location to a contact | Manual | Voice only | ✅ **(WhatsApp / SMS deep link + Plus Code)** |
-
----
-
-## <img src="./docs/architecture-custom.svg" width="24" height="24" align="absmiddle" /> Architecture
+The web app and APK use our hosted backend by default, so no keys are needed
+to run the front end. To run the backend yourself (without API keys it uses
+OpenStreetMap and rule-based triage):
 
 ```
-┌─────────────────────────────────────────────────────────────────────┐
-│                          USER (Browser / PWA)                       │
-└──────────────────────────────┬──────────────────────────────────────┘
-                               │
-        ┌──────────────────────┼──────────────────────┐
-        ▼                      ▼                      ▼
-┌──────────────┐      ┌──────────────┐      ┌────────────────┐ 
-│ useLocation  │      │  Service     │      │ Bundled Static │
-│ GPS → IP fb  │      │  Worker      │      │ Emergency DB   │
-│ velocity +   │      │ NetworkFirst │      │ 200 countries  │
-│ accel fusion │      │ + CacheFirst │      │ always offline │
-└──────┬───────┘      └──────┬───────┘      └────────────────┘
-       │                     │
-       ▼                     │
-┌──────────────────────────────────────────────────────────────┐
-│                    FastAPI Backend (Render)                  |
-├──────────────────────────────────────────────────────────────┤
-│ In-memory TTL cache (1 h Overpass ·1 h Google ·24 h geocode) |
-│                                                              |
-│  GET /search                                                 | 
-│   ├─ Overpass (OSM) + Google Places ── fired in PARALLEL     |  
-│   │   ├─ Overpass: 8 km, auto-expand to 25 km                |  
-│   │   └─ Google Places fires unconditionally in parallel     |  
-│   ├─ Nominatim geocode ── parallel · landmark + ISO code     |  
-│   ├─ Merge + deduplicate ── by phone digits, then name       |  
-│   └─ Phone enrichment ── top-6 phoneless via Place Details   |  
-│                                                              |  
-│  POST /triage          ── Gemini 2.5 Flash + rule fallback   |  
-│  POST /dispatch-summary ── Gemini + template fallback        |  
-│  GET  /health          ── uptime · key status · cache stats  |  
-│  GET  /offline-pack    ── 200-country emergency numbers JSON |  
-└──────────────────────────────────────────────────────────────┘
-```
-
-### <img src="./docs/offline-architecture.svg" width="24" height="24" align="absmiddle" /> Offline Architecture (4-Tier Fallback)
-
-```
-ONLINE                                    OFFLINE
-──────                                    ───────
-GET /search ─────► Service Worker         Tier 1: Backend /search
-                   │                              └─ unreachable
-                   ├─ Cache (NetworkFirst,
-                   │  8 s timeout, 24 h TTL) Tier 2: Service Worker
-                   │                              + localStorage cache
-                   └─ Forward to backend          (7-day TTL, ~1.1 km grid)
-                                                  └─ no entry for this grid
-
-                                          Tier 3: Bundled JSON
-                                                  (938 facilities across
-                                                  200 countries, haversine
-                                                  search, 80 → 600 km, then
-                                                  globally-nearest, labelled)
-
-                                          Always: CountryEmergency banner
-                                                  (national numbers,
-                                                  no network ever)
-```
-
----
-
-## <img src="./docs/layers-custom.svg" width="24" height="24" align="absmiddle" /> Tech Stack
-
-| Layer | Technology | Why |
-| --- | --- | --- |
-| **Frontend** | React 18.3 + Vite 7.3.3 + vite-plugin-pwa | Fast HMR, native PWA, mobile-first |
-| **Map** | Leaflet 1.9 + react-leaflet + CartoDB Dark tiles | Real OSM map, no API key |
-| **i18n** | i18next + react-i18next | 48 languages, RTL support |
-| **Backend** | FastAPI 0.115 + httpx (async) | Async I/O for parallel upstream calls |
-| **AI Triage** | Google Gemini 2.5 Flash (REST, no SDK) | Free tier (15 RPM / 1500 RPD), deterministic rule fallback |
-| **Location Data** | OpenStreetMap Overpass + Google Places | OSM free + global; Places fills sparse regions, enriches phones |
-| **Geocoding** | Nominatim (OSM) | Free, no key, returns ISO-3166 country code |
-| **Offline cache** | Workbox SW + localStorage + bundled JSON | 4-tier: network → cache → bundled → mock |
-| **CI** | GitHub Actions × 3 | Build/test on Node 20 & 22, pytest on Py 3.11 & 3.12, PR conflict guard |
-| **Hosting** | Vercel (frontend) + Render (backend) | Free tier; auto-deploy from `main` |
-
----
-
-## <img src="./docs/rocket-custom.svg" width="24" height="24" align="absmiddle" /> Quick Start
-
-> **Note for Judges / Local Development:** We do not provide our Google API keys in the repository for security reasons. The application is specifically designed to work flawlessly without them! If you run the app locally without setting any API keys in the `.env` file, it will automatically fallback to fetching contacts via OpenStreetMap (which is completely free) and will use a deterministic rule-based system instead of Gemini AI for triage. 
-
-### 1. Backend
-
-```bash
 cd backend
 python -m venv venv
-venv\Scripts\activate          # Windows
-# source venv/bin/activate     # macOS / Linux
+venv\Scripts\activate          # Windows; on macOS/Linux: source venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env           # set GEMINI_API_KEY (free at aistudio.google.com/apikey)
-uvicorn main:app --reload
+cp .env.example .env           # keys are optional
+uvicorn main:app --reload      # http://localhost:8000/docs
 ```
 
-Smoke test: `http://localhost:8000/search?lat=12.9716&lon=77.5946`
+Front end:
 
-### 2. Frontend
-
-```bash
+```
 cd frontend
 npm install
-npm run dev
+npm run dev                 # web app at http://localhost:5173, logger at /log
+npx vitest run              # unit tests
+npm run apk                 # builds android/app/build/outputs/apk/debug/app-debug.apk
+cd android && gradlew testDebugUnitTest   # Java crash-rule tests
 ```
 
-Open `http://localhost:5173`. By default the frontend talks to the live backend at `https://roadsos-pl3k.onrender.com` (Google + Gemini keys loaded), so everything works with no API keys. To use a local backend, set `VITE_API_URL="http://localhost:8000"` in `frontend/.env.local`.
+Analyse trips and hospitals (from the repository root, with your own exported
+trip files and a filled hospital list):
 
-> **<img src="https://api.iconify.design/lucide/lightbulb.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> Tip for Judges: Test full AI & Google features locally!**
-> If you want to experience the full Gemini AI Triage and Google Places parallelism locally without having to supply your own API keys, you can tell the local frontend to bypass your local backend and connect directly to our live production backend (which already has the keys securely loaded).
-> Just create a file called `.env.local` inside the `frontend/` folder and add this exact line:
-> `VITE_API_URL="https://roadsos-pl3k.onrender.com"`
-> Then restart the frontend server.
+```
+node tools/replay_trips.mjs data/trips/*.json --split
+node tools/hospital_call_list.mjs --near 20.2961,85.8245 --km 40 > hospitals_to_call.csv
+node tools/hospital_sheet_to_json.mjs hospitals_called.csv --district Khordha
+node tools/nearest_vs_capable.mjs --hospitals frontend/src/data/hospital_capability.json --profile major data/trips/*.json
+```
 
----
+Field protocol: `docs/TEST_PLAN.md`. Hospital calls: `docs/HOSPITAL_CALL_SCRIPT.md`.
+Doctor review: `docs/DOCTOR_REVIEW.md`.
 
-## <img src="https://api.iconify.design/lucide/globe.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> International Coverage
+## 5. Data and components
 
-**200 countries and territories pre-loaded.** GPS or IP-based country detection switches the visible national emergency numbers automatically. Every entry has police, ambulance, fire, and a general emergency number — no network required.
+**Components.** No extra hardware: the rider's own Android phone. Cost to
+the user: SMS at their normal rate when an alert is actually sent.
 
-| Region | Countries covered |
-| --- | --- |
-| **Asia** | 49 |
-| **Europe** | 45 |
-| **Africa** | 55 |
-| **Americas** | 35 |
-| **Oceania** | 16 |
-| **Total** | **200** |
+**Data collected by us**
 
-The authoritative source is `backend/data/emergency_seed.json`. Both the backend `/offline-pack` endpoint and the frontend bundle (`frontend/src/utils/emergencyNumbers.js`) are generated from it.
+| Dataset | What | Where |
+|---|---|---|
+| Field trips | 1 trip, 220.1 km, 3.3 hours; accelerometer at 60 Hz or more and GPS at 1 Hz; vehicle, phone position, road type, rain | `roadsos-trip/1` JSON, kept by the team: it holds a tester's exact route |
 
----
+**Data used**
 
-## <img src="https://api.iconify.design/lucide/mic.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> Three-Minute Walkthrough
+| Source | Use |
+|---|---|
+| OpenStreetMap (ODbL) | Nearby services |
+| MoRTH Road Accidents in India 2024 | Problem evidence |
+| Bundled facility list (938 entries, 200 countries) | Offline fallback from RoadSOS 2026 |
 
-| Time | Action | What you should see |
-| --- | --- | --- |
-| 0:00 | Open Google Maps, search *"hospital near me"* | Baseline: 2–3 min of scrolling before a useful number appears |
-| 0:30 | Open RoadSOS | National emergency numbers banner renders instantly from bundled data |
-| 0:40 | Pick a language from the 48-language modal | UI re-renders in that language; RTL languages flip layout |
-| 0:55 | Real Leaflet map centres on your GPS | Up to 6 nearest contacts pinned at their real lat/lon |
-| 1:10 | Answer triage (injured? blocking?) | Top card carries a one-sentence AI reason for its priority |
-| 1:40 | **Turn off WiFi. Reload.** | Cached results still render; numbers banner stays; map markers persist |
-| 2:00 | Demo-location picker: London → Tokyo → Berlin | Numbers change 999 → 110/119 → 110/112; map glides to each city |
-| 2:30 | Tap SOS | WhatsApp or SMS opens pre-filled with coordinates + landmark + Plus Code + top contact |
+To find help, the app sends the phone's location to our server and to public
+map and location services, and starting live tracking shares positions. Trip
+recordings stay on the phone until the tester exports them; they contain GPS
+tracks, so testers share them only with the team.
 
----
+## 6. Results
 
-## <img src="https://api.iconify.design/lucide/shield.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> What We Deliberately Did NOT Build
+### Tests
 
-Honesty about limits is part of building emergency software.
+- 292 JavaScript, 23 Java and 217 Python tests: crash rule, trip recording
+  and export, replay, hospital ranking, SMS channel choice, backend endpoints,
+  translation key parity across 48 languages, and a check that the JavaScript
+  and Java crash rules use the same thresholds.
 
-| Feature | Why |
-| --- | --- |
-| **Accelerometer-only crash detection** | Phone-drop forces (~40 m/s²) overlap with crash forces (20–80 m/s²) and potholes (15–30 m/s²). So we **never let the accelerometer fire alone** — it serves only as a confirmation signal layered on GPS-velocity collapse. |
-| **Vehicle ECU / Smartcar integration** | India's connected-car API coverage is near zero. Any demo would be a mock. Out of scope for a phone-only PWA. |
-| **Background passive monitoring** | iOS restricts background processes at the OS level. A feature that doesn't work on iOS isn't a feature. |
-| **Real-time ambulance tracking** | Requires formal API agreements and live vehicle telemetry. Not achievable in the hackathon window. |
-| **User accounts / login** | The worst possible moment to ask someone to log in is at a crash scene. |
+### Emulator (Android 16, Pixel 9a image, simulated GPS)
 
----
+| Check | Result |
+|---|---|
+| Logging with the screen asleep | 0.74 km logged for 0.75 km driven; motion at ~60 Hz; 100% of time sensed |
+| Sudden stop from 60 km/h, real alerts on, not cancelled | Alarm notification, then SMS sent after 30 s with name, map link and accuracy |
+| Same, "I'm OK" tapped | Cancelled, no SMS |
+| Same, screen asleep throughout | SMS sent |
+| Sudden stop in the main app (screen on) | Crash screen, then SMS sent with no tap, then dialer opened with 108 |
 
-## <img src="https://api.iconify.design/lucide/map.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> Roadmap
+### Field trips
 
-**Phase 1 — Hackathon submission (current):** PWA shipped, AI triage live, 4-tier offline functional, 200 countries and 48 languages covered.
+Would-alerts are false alarms, since no trip contained a crash. So far there
+is one trip: Jonai to Jorhat, Assam, 20 December 2026, by car in daylight with
+the phone on a seat. No threshold was tuned on it.
 
-**Phase 2 — Production hardening:**
-- [ ] Government API integration (108/112 dispatcher tie-ins, aligned with the 2026 Supreme Court ERSS mandate)
-- [ ] Verified-source overlay (regional 108 services, government trauma-centre directories)
-- [ ] Live ambulance tracking via dispatch partnerships
-- [ ] Optional Bluetooth-dongle hardware crash detection
-- [ ] Good-Samaritan guidance module (legal protections for bystanders)
+| Group | Trips | km | Night km | Hours | Would-alerts | Per 100 km | Per hour |
+|---|---|---|---|---|---|---|---|
+| All | 1 | 220.1 | 0 | 3.30 | 0 | 0.00 | 0.00 |
+| Two-wheeler, rider | 0 | not tested | | | | | |
+| Car | 1 | 220.1 | 0 | 3.30 | 0 | 0.00 | 0.00 |
+| Bus | 0 | not tested | | | | | |
+| Phone in trouser pocket | 0 | not tested | | | | | |
+| Phone on mount | 0 | not tested | | | | | |
+| Rain | 0 | not tested | | | | | |
 
-**Phase 3 — Platform:**
-- [ ] Hospital intake pre-notification (incoming-patient API at the trauma centre)
-- [ ] Native iOS / Android apps with native Emergency SOS hooks
+What the trip shows:
 
----
+- **Impact alone would have been a bad rule.** Bumps passed 3.5 g 53 times, up
+  to 9.8 g, nearly all with the car still moving. None became an alert, because the rule
+  also needs a sudden stop.
+- **Ordinary stops were well clear of the limit.** The fastest stop from
+  40 km/h to 5 km/h took 5.0 s; the rule needs 2.5 s or less.
+- **Recording was complete.** 100% of the time was sensed, including 72
+  minutes when the app was in the background, with 11,894 GPS fixes at a
+  median accuracy of 10 m.
 
-## <img src="https://api.iconify.design/lucide/ship.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> Deployment
+One trip is too little to claim a false-alarm rate. Zero alerts in 220 km only
+says the true rate is probably below about 1.4 per 100 km (95% bound).
 
-**Backend → Render:** `render.yaml` is in the repo root. New → Blueprint → connect repo → set `GEMINI_API_KEY` (required) and `GOOGLE_PLACES_API_KEY` (optional) → deploy.
+Phone: logged as "Nothing 4a". Battery use per hour of logging: not measured.
 
-**Frontend → Vercel:** `vercel.json` is in the repo root. Import repo → set `VITE_API_URL` to your Render backend URL → deploy.
+### Where it fails
 
-> **Demo note:** Render's free tier sleeps after 15 minutes of inactivity (30–60 s cold start). Keep an uptime pinger hitting `/health` every 5 minutes during judging, or warm the backend manually ~2 minutes before presenting.
+- **Crashes below 40 km/h are not detected.** Many pedestrian and city
+  two-wheeler crashes happen at lower speed. This is the price of few false
+  alarms; the threshold can be lowered with `--set speedFromKmh=30` and its
+  false-alarm cost measured on the same trips.
+- **The phone must stop with the rider.** If a rider is thrown and the bike
+  slides on, or the phone is in a bag that stays on the vehicle, the speed
+  collapse may not match the person.
+- **Night.** The rule uses GPS and motion, not the camera, so darkness does
+  not affect detection. Night matters because fewer people are around to see
+  a crash, which is when the SMS matters most. Night results:
+  none yet; the trip so far was in daylight.
+- **Rain.** GPS and accelerometer work in rain; slippery-road falls at low
+  speed fall under the 40 km/h limit above. Untested: the trip was dry.
+- **Rural roads and poor signal.** GPS drops out in cuttings, under trees and
+  in tunnels; the rule needs consecutive fixes, so a crash during a dropout
+  can be missed. The SMS needs mobile signal; if there is none, Android does
+  not send it and the app does not retry yet.
+- **Battery savers.** OnePlus and other phones stop background apps unless
+  the app is exempted; the logger links to the setting. Measured coverage:
+  100% on the one field trip.
+- **Main app alert needs the screen on.** Background alerts run only during
+  a logger trip with "Send real alerts" on. The main app's alert uses the
+  WebView's fused location, whose speed is smoothed differently from raw GPS.
+- **No real crash data.** We measure false alarms on real roads. Detection of
+  real crashes rests on the rule's design and simulated stops.
+- **No hospital data yet.** Capability ranking needs hospitals to be phoned
+  and the injury profiles to be reviewed by a doctor.
 
----
+## 7. Demo and pitch
 
-## <img src="https://api.iconify.design/lucide/file-text.svg?color=%2382eefd" width="24" height="24" align="absmiddle" /> License
+- Demo video (2 min): **[FILL: Google Drive link]**
+- Pitch deck: **[FILL: Google Drive link]**
+- Android test build: [RoadSOS-FieldTest.apk](https://github.com/Arthrevs/RoadSOS/raw/main/apk/RoadSOS-FieldTest.apk) (debug build)
 
-MIT — see [LICENSE](https://github.com/Arthrevs/RoadSOS/blob/main/LICENSE).
+## 8. Team
 
----
-
-**Built for the National Road Safety Hackathon 2026 · CoERS × IIT Madras**
-
-*Every design decision in this codebase serves one goal: shorten the time between an accident and the right call.*
+| Name | Built |
+|---|---|
+| **[FILL]** | **[FILL]** |
+| **[FILL]** | **[FILL]** |
