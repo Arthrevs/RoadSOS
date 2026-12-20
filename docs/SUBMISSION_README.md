@@ -116,7 +116,7 @@ the user: SMS at their normal rate when an alert is actually sent.
 
 | Dataset | What | Where |
 |---|---|---|
-| Field trips | **[FILL]** trips, **[FILL]** km, **[FILL]** hours; accelerometer at ~60 Hz and GPS at 1 Hz; vehicle, phone position, road type, rain | `data/trips/` (`roadsos-trip/1` JSON) |
+| Field trips | 1 trip, 220.1 km, 3.3 hours; accelerometer at 60 Hz or more and GPS at 1 Hz; vehicle, phone position, road type, rain | `roadsos-trip/1` JSON, kept by the team: it holds a tester's exact route |
 | Hospital capability | **[FILL]** hospitals in **[FILL]** district, phoned **[FILL: dates]** | `frontend/src/data/hospital_capability.json` |
 
 **Data used**
@@ -150,23 +150,37 @@ the team.
 | Same, screen asleep throughout | SMS sent |
 | Sudden stop in the main app (screen on) | Crash screen, then SMS sent with no tap, then dialer opened with 108 |
 
-### Field trips **[FILL]**
+### Field trips
 
-Would-alerts are false alarms, since no trip contained a crash. Reported on
-held-out trips only (`replay_trips.mjs --split`).
+Would-alerts are false alarms, since no trip contained a crash. So far there
+is one trip: Jonai to Jorhat, Assam, 20 December 2026, by car in daylight with
+the phone on a seat. No threshold was tuned on it.
 
 | Group | Trips | km | Night km | Hours | Would-alerts | Per 100 km | Per hour |
 |---|---|---|---|---|---|---|---|
-| All | | | | | | | |
-| Two-wheeler, rider | | | | | | | |
-| Car | | | | | | | |
-| Bus | | | | | | | |
-| Phone in trouser pocket | | | | | | | |
-| Phone on mount | | | | | | | |
-| Rain | | | | | | | |
+| All | 1 | 220.1 | 0 | 3.30 | 0 | 0.00 | 0.00 |
+| Two-wheeler, rider | 0 | not tested | | | | | |
+| Car | 1 | 220.1 | 0 | 3.30 | 0 | 0.00 | 0.00 |
+| Bus | 0 | not tested | | | | | |
+| Phone in trouser pocket | 0 | not tested | | | | | |
+| Phone on mount | 0 | not tested | | | | | |
+| Rain | 0 | not tested | | | | | |
 
-Phones: Nothing Phone 2 and OnePlus Nord. Screen-off coverage per phone:
-**[FILL]**. Battery use per hour of logging: **[FILL]**.
+What the trip shows:
+
+- **Impact alone would have been a bad rule.** Bumps passed 3.5 g 53 times, up
+  to 9.8 g, nearly all with the car still moving. None became an alert, because the rule
+  also needs a sudden stop.
+- **Ordinary stops were well clear of the limit.** The fastest stop from
+  40 km/h to 5 km/h took 5.0 s; the rule needs 2.5 s or less.
+- **Recording was complete.** 100% of the time was sensed, including 72
+  minutes when the app was in the background, with 11,894 GPS fixes at a
+  median accuracy of 10 m.
+
+One trip is too little to claim a false-alarm rate. Zero alerts in 220 km only
+says the true rate is probably below about 1.4 per 100 km (95% bound).
+
+Phone: logged as "Nothing 4a". Battery use per hour of logging: not measured.
 
 ### Hospitals **[FILL]**
 
@@ -186,17 +200,16 @@ a median of **[FILL]** km further (straight line)."
 - **Night.** The rule uses GPS and motion, not the camera, so darkness does
   not affect detection. Night matters because fewer people are around to see
   a crash, which is when the SMS matters most. Night results:
-  **[FILL: night km and would-alerts]**.
+  none yet; the trip so far was in daylight.
 - **Rain.** GPS and accelerometer work in rain; slippery-road falls at low
-  speed fall under the 40 km/h limit above. Rain trips: **[FILL, or
-  "untested: no rain during the test period"]**.
+  speed fall under the 40 km/h limit above. Untested: the trip was dry.
 - **Rural roads and poor signal.** GPS drops out in cuttings, under trees and
   in tunnels; the rule needs consecutive fixes, so a crash during a dropout
   can be missed. The SMS needs mobile signal; if there is none, Android does
   not send it and the app does not retry yet.
 - **Battery savers.** OnePlus and other phones stop background apps unless
   the app is exempted; the logger links to the setting. Measured coverage:
-  **[FILL]**.
+  100% on the one field trip.
 - **Main app alert needs the screen on.** Background alerts run only during
   a logger trip with "Send real alerts" on. The main app's alert uses the
   WebView's fused location, whose speed is smoothed differently from raw GPS.

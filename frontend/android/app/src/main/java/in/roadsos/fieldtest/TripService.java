@@ -42,6 +42,7 @@ import org.json.JSONObject;
 
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
+import java.util.ArrayDeque;
 
 /**
  * Foreground service that keeps recording accelerometer and GPS with the
@@ -66,9 +67,10 @@ public class TripService extends Service implements SensorEventListener, Locatio
     // SMS result actions, so "sent" means the network accepted it.
     static final String ACTION_SMS_SENT = "in.roadsos.fieldtest.SMS_SENT";
     static final String ACTION_SMS_DELIVERED = "in.roadsos.fieldtest.SMS_DELIVERED";
-    // Roughly 14 hours of samples; beyond that the oldest unsent data is dropped
-    // rather than letting the app run out of memory.
-    static final int MAX_BUFFERED_FLOATS = 4 * 60 * 3600 * 14;
+    // About 10 minutes per block and 14 hours in all; beyond that the oldest
+    // unsent data is dropped rather than letting the app run out of memory.
+    static final int BLOCK_SAMPLES = 60 * 60 * 10;
+    static final int MAX_BLOCKS = 6 * 14;
 
     private static TripService instance;
 
@@ -77,12 +79,9 @@ public class TripService extends Service implements SensorEventListener, Locatio
     private PowerManager.WakeLock wakeLock;
 
     private final Object lock = new Object();
-    private float[] accel = new float[4 * 4096];
-    private int accelLen = 0;
-    private long chunkStart = 0;
-    private JSONArray gps = new JSONArray();
+    private final MotionBuffer motion = new MotionBuffer(BLOCK_SAMPLES, MAX_BLOCKS);
+    private final ArrayDeque<JSONObject> gps = new ArrayDeque<>();
     private long samples = 0;
-    private long droppedFloats = 0;
     private Location lastFix = null;
 
     // Real alerts: off for field-test trips, so false alarms never text anyone.
@@ -148,10 +147,6 @@ public class TripService extends Service implements SensorEventListener, Locatio
         PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "roadsos:trip");
         wakeLock.acquire();
-
-        synchronized (lock) {
-            chunkStart = System.currentTimeMillis();
-        }
 
         sensorManager = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
         Sensor accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
@@ -268,23 +263,8 @@ public class TripService extends Service implements SensorEventListener, Locatio
         // the same monotonic clock. Wall clock is kept only for the log.
         long mono = SystemClock.elapsedRealtime();
         synchronized (lock) {
-            if (accelLen + 4 > accel.length) {
-                if (accel.length >= MAX_BUFFERED_FLOATS) {
-                    // Drop the oldest half; record how much was lost.
-                    int half = accelLen / 2 - (accelLen / 2) % 4;
-                    System.arraycopy(accel, half, accel, 0, accelLen - half);
-                    accelLen -= half;
-                    droppedFloats += half;
-                } else {
-                    float[] bigger = new float[Math.min(accel.length * 2, MAX_BUFFERED_FLOATS)];
-                    System.arraycopy(accel, 0, bigger, 0, accelLen);
-                    accel = bigger;
-                }
-            }
-            accel[accelLen++] = (float) (now - chunkStart);
-            accel[accelLen++] = event.values[0];
-            accel[accelLen++] = event.values[1];
-            accel[accelLen++] = event.values[2];
+            motion.add(MotionBuffer.sampledAt(now, SystemClock.elapsedRealtimeNanos(), event.timestamp),
+                event.timestamp, event.values[0], event.values[1], event.values[2]);
             samples++;
         }
         CrashRule.Hit hit = rule.onAccel(CrashRule.gForce(event.values[0], event.values[1], event.values[2]), mono);
@@ -316,7 +296,7 @@ public class TripService extends Service implements SensorEventListener, Locatio
             fix.put("speed", location.hasSpeed() ? location.getSpeed() : JSONObject.NULL);
             fix.put("accuracy", location.hasAccuracy() ? location.getAccuracy() : JSONObject.NULL);
             synchronized (lock) {
-                gps.put(fix);
+                gps.addLast(fix);
                 lastFix = location;
             }
         } catch (Exception ignored) {
@@ -337,20 +317,28 @@ public class TripService extends Service implements SensorEventListener, Locatio
     @Override
     public void onProviderDisabled(String provider) {}
 
-    /** Everything recorded since the last call, in the web layer's chunk shape. */
+    /**
+     * The oldest block not yet handed over, in the web layer's chunk shape.
+     * `more` means the caller should ask again.
+     */
     JSONObject drain() throws Exception {
         synchronized (lock) {
-            ByteBuffer bytes = ByteBuffer.allocate(accelLen * 4).order(ByteOrder.LITTLE_ENDIAN);
-            for (int i = 0; i < accelLen; i++) bytes.putFloat(accel[i]);
+            MotionBuffer.Block block = motion.take();
+            boolean more = !motion.isEmpty();
+            int floats = block == null ? 0 : block.size() * 4;
+            ByteBuffer bytes = ByteBuffer.allocate(floats * 4).order(ByteOrder.LITTLE_ENDIAN);
+            for (int i = 0; i < floats; i++) bytes.putFloat(block.data[i]);
+            // Fixes go with the motion around them, so the rule sees both in order.
+            long until = more ? block.t0 + (long) block.data[floats - 4] : Long.MAX_VALUE;
+            JSONArray fixes = new JSONArray();
+            while (!gps.isEmpty() && gps.peekFirst().getLong("rx") <= until) fixes.put(gps.removeFirst());
             JSONObject out = new JSONObject();
-            out.put("t0", chunkStart);
+            out.put("t0", block == null ? System.currentTimeMillis() : block.t0);
             out.put("accel", android.util.Base64.encodeToString(bytes.array(), android.util.Base64.NO_WRAP));
-            out.put("gps", gps);
+            out.put("gps", fixes);
             out.put("samples", samples);
-            out.put("droppedSamples", droppedFloats / 4);
-            accelLen = 0;
-            gps = new JSONArray();
-            chunkStart = System.currentTimeMillis();
+            out.put("droppedSamples", motion.dropped());
+            out.put("more", more);
             return out;
         }
     }
@@ -490,7 +478,7 @@ public class TripService extends Service implements SensorEventListener, Locatio
             out.put("receipts",SmsReceipt.trip.rows());
             if (lastAlert != null) out.put("lastAlert", new JSONObject(lastAlert.toString()));
             out.put("samples", samples);
-            out.put("buffered", accelLen / 4);
+            out.put("buffered", motion.size());
             if (lastFix != null) {
                 out.put("speed", lastFix.hasSpeed() ? lastFix.getSpeed() : JSONObject.NULL);
                 out.put("accuracy", lastFix.hasAccuracy() ? lastFix.getAccuracy() : JSONObject.NULL);
