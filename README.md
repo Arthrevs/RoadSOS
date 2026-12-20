@@ -23,7 +23,8 @@ accuracy on synthetic sensor traces. We measure it on real roads.
 RoadSOS is an Android app (and a web app) that:
 
 1. **Detects a likely crash with the screen off.** A background service reads
-   GPS and the accelerometer and flags a sudden stop from sustained speed.
+   GPS and the accelerometer and flags a possible crash only when a sudden
+   stop from sustained speed comes with an impact.
 2. **Texts emergency contacts automatically** if the rider does not tap
    "I'm OK" within 30 seconds. The SMS carries the rider's name, a map link
    with GPS accuracy, and the time. No data connection or tap is needed.
@@ -46,8 +47,9 @@ numbers for 200 countries, Plus Codes, and nearby services.
 
 - at least 40 km/h for two or more GPS fixes, then 5 km/h or less within
   2.5 s, inside a 6 s window, then
-- an accelerometer spike over 3.5 g within 4 s upgrades the trigger to
-  `gps+accel`, but a spike alone never fires (phones get dropped);
+- an accelerometer spike over 3.5 g within 3 s of that stop. Both are
+  required: a stop alone is logged as hard braking and a spike alone is
+  ignored (phones get dropped);
 - 12 s cooldown between alerts.
 
 A test checks that the browser app, the replay tools and the Android service
@@ -157,10 +159,10 @@ tracks, so testers share them only with the team.
 | Check | Result |
 |---|---|
 | Logging with the screen asleep | 0.74 km logged for 0.75 km driven; motion at ~60 Hz; 100% of time sensed |
-| Sudden stop from 60 km/h, real alerts on, not cancelled | Alarm notification, then SMS sent after 30 s with name, map link and accuracy |
+| Sudden stop from 60 km/h with impact, real alerts on, not cancelled | Alarm notification, then SMS sent after 30 s with name, map link and accuracy |
 | Same, "I'm OK" tapped | Cancelled, no SMS |
 | Same, screen asleep throughout | SMS sent |
-| Sudden stop in the main app (screen on) | Crash screen, then SMS sent with no tap, then dialer opened with 108 |
+| Sudden stop with impact in the main app (screen on) | Crash screen, then SMS sent with no tap, then dialer opened with 108 |
 
 ### Field trips
 
