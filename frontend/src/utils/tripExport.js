@@ -6,15 +6,28 @@
 
 import { Capacitor } from '@capacitor/core';
 
+const PIECE_CHARS = 256 * 1024;
+
 async function saveExportNative(filename, data) {
   const { Filesystem, Directory, Encoding } = await import('@capacitor/filesystem');
   const { Share } = await import('@capacitor/share');
-  const { uri } = await Filesystem.writeFile({
-    path: filename,
-    data: JSON.stringify(data),
-    directory: Directory.Cache,
-    encoding: Encoding.UTF8,
-  });
+  const file = { path: filename, directory: Directory.Cache, encoding: Encoding.UTF8 };
+
+  // Android holds each call's text in memory, several times over. A few hours
+  // of trip in one call ran it out and closed the app, so write it in pieces.
+  const { chunks, ...head } = data;
+  let pending = `${JSON.stringify(head).slice(0, -1)},"chunks":[`;
+  const { uri } = await Filesystem.writeFile({ ...file, data: pending });
+  pending = '';
+  for (let i = 0; i < chunks.length; i += 1) {
+    pending += (i ? ',' : '') + JSON.stringify(chunks[i]);
+    if (pending.length >= PIECE_CHARS) {
+      await Filesystem.appendFile({ ...file, data: pending });
+      pending = '';
+    }
+  }
+  await Filesystem.appendFile({ ...file, data: `${pending}]}` });
+
   try {
     await Share.share({ title: filename, files: [uri], dialogTitle: 'Send trip log' });
     return `Shared ${filename}`;
