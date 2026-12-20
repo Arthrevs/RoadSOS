@@ -74,7 +74,8 @@ export function buildDispatchText({ landmark, lat, lon, plusCode, injured, block
     parts.push(_('dispatch.injured_clear', 'Injured persons on scene. Vehicle is not blocking traffic.'));
   } else if (blocking) {
     parts.push(_('dispatch.no_injury_blocking', 'No injuries reported. Vehicle is blocking traffic.'));
-  } else {
+  } else if (injured != null || blocking != null) {
+    // Only an answer from the user can say this. A detected crash has none.
     parts.push(_('dispatch.minor', 'Minor incident. No injuries reported.'));
   }
 

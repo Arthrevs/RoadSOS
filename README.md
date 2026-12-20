@@ -149,7 +149,7 @@ tracks, so testers share them only with the team.
 
 ### Tests
 
-- 292 JavaScript, 26 Java and 217 Python tests: crash rule, trip recording
+- 294 JavaScript, 26 Java and 217 Python tests: crash rule, trip recording
   and export, replay, hospital ranking, SMS channel choice, backend endpoints,
   translation key parity across 48 languages, and a check that the JavaScript
   and Java crash rules use the same thresholds.

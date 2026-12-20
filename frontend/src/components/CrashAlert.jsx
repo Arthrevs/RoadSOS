@@ -60,8 +60,6 @@ export default function CrashAlert({ open, preStopSpeed, onConfirm, onCancel, nu
     lat     : location?.lat,
     lon     : location?.lon,
     plusCode,
-    injured : true,
-    blocking: true,
     source  : location?.source,
   }, t), [landmark, location?.lat, location?.lon, location?.source, plusCode, t]);
 
