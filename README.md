@@ -187,7 +187,6 @@ dark. No threshold was tuned on any of them.
 | Group | Trips | km | Night km | Hours | Would-alerts | Per 100 km | Per hour |
 |---|---|---|---|---|---|---|---|
 | All | 3 | 371.6 | 151.5 | 5.97 | 0 | 0.00 | 0.00 |
-| Two-wheeler, rider | 0 | not tested | | | | | |
 | Car | 3 | 371.6 | 151.5 | 5.97 | 0 | 0.00 | 0.00 |
 | Bus | 0 | not tested | | | | | |
 | Phone in trouser pocket | 0 | not tested | | | | | |
@@ -209,7 +208,7 @@ What the trips show:
 
 Three car trips are too few to claim a false-alarm rate. Zero alerts in 371 km
 only says the true rate is probably below about 0.8 per 100 km (95% bound).
-We are still counting: more trips, especially on two-wheelers and in rain, come
+We are still counting: more trips, on more vehicle types and in rain, come
 next.
 
 Phone: logged as "Nothing 4a". Battery use per hour of logging: not measured.
@@ -226,7 +225,7 @@ Phone: logged as "Nothing 4a". Battery use per hour of logging: not measured.
 - **Night.** The rule uses GPS and motion, not the camera, so darkness does
   not affect detection. Night matters because fewer people are around to see
   a crash, which is when the SMS matters most. Night results: two dry highway
-  drives by car, 151.5 km, no would-alert. Not tested at night on a two-wheeler.
+  drives by car, 151.5 km, no would-alert.
 - **Rain.** GPS and accelerometer work in rain; slippery-road falls at low
   speed fall under the 40 km/h limit above. Untested: all three trips were dry.
 - **Rural roads and poor signal.** GPS drops out in cuttings, under trees and
