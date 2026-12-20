@@ -74,7 +74,7 @@ public class EmergencySmsPlugin extends Plugin {
         SmsManager sms = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             ? getContext().getSystemService(SmsManager.class)
             : SmsManager.getDefault();
-        ArrayList<String> parts = sms.divideMessage(body);
+        ArrayList<String> parts = SmsParts.split(sms::divideMessage, body);
 
         SmsReceipt.direct.reset(parts.size());
         JSONArray sent = new JSONArray();

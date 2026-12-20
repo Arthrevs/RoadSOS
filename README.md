@@ -149,12 +149,15 @@ tracks, so testers share them only with the team.
 
 ### Tests
 
-- 292 JavaScript, 23 Java and 217 Python tests: crash rule, trip recording
+- 292 JavaScript, 26 Java and 217 Python tests: crash rule, trip recording
   and export, replay, hospital ranking, SMS channel choice, backend endpoints,
   translation key parity across 48 languages, and a check that the JavaScript
   and Java crash rules use the same thresholds.
 
-### Emulator (Android 16, Pixel 9a image, simulated GPS)
+### Emulator (Android 16, simulated GPS)
+
+All rows except the first were run on 20 December 2026 on the test APK linked
+below.
 
 | Check | Result |
 |---|---|
@@ -162,7 +165,17 @@ tracks, so testers share them only with the team.
 | Sudden stop from 60 km/h with impact, real alerts on, not cancelled | Alarm notification, then SMS sent after 30 s with name, map link and accuracy |
 | Same, "I'm OK" tapped | Cancelled, no SMS |
 | Same, screen asleep throughout | SMS sent |
+| Same, rider's name saved in Assamese | SMS sent with the name intact |
+| Same, no mobile signal | Reported as failed on the phone; no SMS |
+| Sudden stop without impact | No alert, no SMS |
+| Impact without a stop | No alert, no SMS |
+| Trip logger, stop with impact | 1 would-alert recorded, no SMS |
 | Sudden stop with impact in the main app (screen on) | Crash screen, then SMS sent with no tap, then dialer opened with 108 |
+
+This run found a serious bug, now fixed: on some phones Android refused to split
+a long SOS containing emoji or an Indian script, and the app closed instead of
+sending it. `SmsPartsTest` covers it. An SMS has not yet been sent from a real
+phone and SIM.
 
 ### Field trips
 
